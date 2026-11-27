@@ -69,19 +69,17 @@ source "$dotdir/setup/setup_functions.sh"
   echo -e '\nlog_info "Upgrading existing packages."' >>"$setup_file"
   echo -e "$pm_update_system" >>"$setup_file"
 
-  echo -e '\nlog_info "Installing packages."' >>"$setup_file"
-
   # Package manager
 
   src_file="$setup_dir/packages_pm_common_1.txt"
   if [ -f "$src_file" ]; then
-    echo -e '\n# Packages (distro-agnostic):\n' >>"$setup_file"
+    echo -e '\nlog_info "Installing common packages."\n' >>"$setup_file"
     append_source_file_lines_with_prefix_into_dest_file "$src_file" "$setup_file" "$pm_install_package"
   fi
 
   src_file="$setup_dir/packages_pm_${distro}_1.txt"
   if [ -f "$src_file" ]; then
-    echo -e "\n# Packages ($distro-specific):\n" >>"$setup_file"
+    echo -e "\nlog_info \"Installing ${distro}-specific packages.\"\n" >>"$setup_file"
     append_source_file_lines_with_prefix_into_dest_file "$src_file" "$setup_file" "$pm_install_package"
   fi
 
@@ -89,7 +87,7 @@ source "$dotdir/setup/setup_functions.sh"
 
   src_file="$setup_dir/packages_pm_aur_1.txt"
   if [ "$distro" = "arch" ] && [ -f "$src_file" ]; then
-    echo -e '\nlog_trace "Installing AUR packages."' >>"$setup_file"
+    echo -e '\nlog_info "Installing AUR packages."' >>"$setup_file"
     append_source_file_lines_with_prefix_into_dest_file "$src_file" "$setup_file" "$pm_aur_install_package"
   fi
 
@@ -98,22 +96,26 @@ source "$dotdir/setup/setup_functions.sh"
   src_file="$setup_dir/packages_go_${distro}_1.txt"
   if [ -f "$src_file" ]; then
     echo -e '\nif _has go; then' >>"$setup_file"
-    echo -e 'log_trace "Installing Go tools."' >>"$setup_file"
+    echo -e 'log_info "Installing Go tools."' >>"$setup_file"
     append_source_file_lines_with_prefix_into_dest_file "$src_file" "$setup_file" "go install"
-    echo 'fi' >>"$setup_file"
+    {
+      echo 'else'
+      echo 'log_warning "go not found in PATH; skipping Go tools."'
+      echo 'fi'
+    } >>"$setup_file"
   fi
 
   # Manual install
 
   src_file="$setup_dir/packages_shell_common_1.sh"
   if [ -f "$src_file" ]; then
-    echo -e '\nlog_trace "Installing non-packaged software."\n' >>"$setup_file"
+    echo -e '\nlog_info "Installing common non-packaged software."\n' >>"$setup_file"
     cat "$src_file" >>"$setup_file"
   fi
 
   src_file="$setup_dir/packages_shell_${distro}_1.sh"
   if [ -f "$src_file" ]; then
-    echo -e '\nlog_trace "Installing non-packaged software."\n' >>"$setup_file"
+    echo -e "\nlog_info \"Installing ${distro}-specific non-packaged software.\"\n" >>"$setup_file"
     cat "$src_file" >>"$setup_file"
   fi
 
@@ -171,18 +173,18 @@ source "$dotdir/setup/setup_functions.sh"
 
   echo "log_info \"Configuring packages for ${os_description} ...\"" >>"$setup_file"
 
-  echo -e '\nlog_trace "Upgrading existing packages."' >>"$setup_file"
+  echo -e '\nlog_info "Upgrading existing packages."' >>"$setup_file"
   echo -e "$pm_update_system" >>"$setup_file"
 
   src_file="$setup_dir/packages_pm_minimal_1.txt"
   if [ -f "$src_file" ]; then
-    echo -e '\nlog_trace "Installing packages."\n' >>"$setup_file"
+    echo -e '\nlog_info "Installing common packages."\n' >>"$setup_file"
     append_source_file_lines_with_prefix_into_dest_file "$src_file" "$setup_file" "$pm_install_package"
   fi
 
   src_file="$setup_dir/packages_pm_minimal_${distro}_1.txt"
   if [ -f "$src_file" ]; then
-    echo -e "\n# ${distro}-specific:\n" >>"$setup_file"
+    echo -e "\nlog_info \"Installing ${distro}-specific packages.\"\n" >>"$setup_file"
     append_source_file_lines_with_prefix_into_dest_file "$src_file" "$setup_file" "$pm_install_package"
   fi
 

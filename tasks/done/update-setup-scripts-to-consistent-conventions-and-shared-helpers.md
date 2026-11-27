@@ -1,6 +1,6 @@
 # Task: Update setup/configure scripts to use consistent conventions and shared helpers
 
-**Status**: ready
+**Status**: done
 **Priority**: medium
 **Created**: 2026-04-13
 
@@ -167,11 +167,11 @@ present/up-to-date, `2` = error.
 - [x] No tool configure script calls a package manager directly. All package operations go through `install_or_upgrade_*` helpers.
 
 **In-scope scripts — logging:**
-- [ ] No in-scope script uses `echo` or `printf` for user-facing messages. All output uses `log_*` helpers. (`echo`/`printf` writing file content is exempt.)
-- [ ] Each tool configure script opens with `log_info "Configuring <Tool> ..."` and closes with `log_info "Configuring <Tool> done."`.
-- [ ] `log_info` delimits major phases in setup/bulk scripts (e.g. `"Installing brew packages."`).
-- [ ] Individual steps use `log_trace`; recoverable skips use `log_warning`; errors use `log_error`.
-- [ ] Generated `configure_packages_*.sh` scripts contain `log_info` opening/closing bookends and
+- [x] No in-scope script uses `echo` or `printf` for user-facing messages. All output uses `log_*` helpers. (`echo`/`printf` writing file content is exempt.)
+- [x] Each tool configure script opens with `log_info "Configuring <Tool> ..."` and closes with `log_info "Configuring <Tool> done."`.
+- [x] `log_info` delimits major phases in setup/bulk scripts (e.g. `"Installing brew packages."`).
+- [x] Individual steps use `log_trace`; recoverable skips use `log_warning`; errors use `log_error`.
+- [x] Generated `configure_packages_*.sh` scripts contain `log_info` opening/closing bookends and
   phase-delimiter `log_info` calls for each section (upgrade, common packages, distro-specific
   packages, AUR, Go tools, non-packaged software). These are emitted by
   `generate_distro_package_setup_code.sh` — fixing them requires updating the generator and
@@ -236,3 +236,13 @@ spot check shows real gaps:
   `bin/configure_fonts.sh` (8), `osx/configure_browsers.sh` (10), `vscode/configure_vscode.sh` (6),
   `ai/configure_opencode.sh`, `docker/configure_docker.sh`, `zsh/configure_zsh.sh` (1 each).
 Remaining scope: verify and finish only the logging criteria; everything else is done.
+
+**2026-11-27 (logging criteria finished):**
+- Bookends: renamed `setup/configure_shell_profiles.sh` "Syncing shell profiles" → "Configuring shell profiles"; added "Configuring browsers ..." / "done." to `osx/configure_browsers.sh` (opening placed after the not-macOS/headless guards, so skipped runs emit only the trace line). tmux/vim/vscode already had bookends (single-quoted), the earlier spot check missed them.
+- `vscode/configure_vscode.sh` `install_extension`: success output → `log_trace`, Open VSX miss → `log_warning`, other failures → `log_error` (mirrored in `tests/test-cases/helpers/vscode-functions.sh`, which is kept in sync by hand).
+- `zsh/configure_zsh.sh`: `sudo tee -a /etc/shells` output sent to /dev/null (file write, not a message).
+- Generator now emits `log_info` phase delimiters per section (upgrade, common, `<distro>`-specific, AUR, Go tools, common/`<distro>`-specific non-packaged); the generic "Installing packages." line and section comments it replaced are gone. The Go block gains an `else log_warning` skip. All four `configure_packages_*.sh` regenerated.
+- Remaining `echo`/`printf` in scope write file content, build command args, or produce data captured by `$(...)` — exempt. `osx/XBarPlugins/jk.60m.sh` (xbar plugin protocol output), `osx/setenv.sh` and `osx/alfred.sh` (sourced shell utilities, not setup scripts) left as-is.
+- Not changed: `zsh/configure_zsh.sh` still uses `command -v zsh` to get zsh's *path* (`_has` only tests presence) — technically against the already-checked "no `command -v`" criterion; left as path resolution, not a presence check.
+- Headless-mode skips in `osx/configure_osx_packages.sh` stay `log_info` (intentional configuration, not a recoverable problem).
+

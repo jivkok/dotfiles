@@ -54,14 +54,14 @@ install_extension () {
   rc=$?
 
   if [[ $rc -eq 0 ]]; then
-    printf '%s\n' "$out"
+    log_trace "$out"
     return 0
   fi
 
   # Only handle the Open VSX miss case for VSCodium
   if [[ "$vsc" == "codium" ]] && grep -qE "Extension '.*' not found" <<<"$out"; then
-    printf '%s\n' "$out" >&2
-    printf "Open VSX miss for %s. Using VS Code local cache via helper...\n" "$extension" >&2
+    log_warning "$out"
+    log_warning "Open VSX miss for ${extension}. Using VS Code local cache via helper..."
 
     python3 "$settingsdir/install-vscode-local-extension-to-vscodium.py" \
       --extension "$extension" \
@@ -70,7 +70,7 @@ install_extension () {
       --vscodium-dir "$HOME/.vscode-oss" \
       || return $?
   else
-    printf '%s\n' "$out" >&2
+    log_error "$out"
     return "$rc"
   fi
 }

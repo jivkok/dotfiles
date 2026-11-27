@@ -12,9 +12,7 @@ log_info "Configuring packages for Linux (Arch and derivative distros) ..."
 log_info "Upgrading existing packages."
 sudo pacman -Syu --noconfirm
 
-log_info "Installing packages."
-
-# Packages (distro-agnostic):
+log_info "Installing common packages."
 
 # Common
 install_pacman_package bat # cat replacement with syntax highlighting, git integration
@@ -56,7 +54,7 @@ install_pacman_package ltrace # Tracks runtime library calls in dynamically link
 install_pacman_package nethogs # Net top tool grouping bandwidth per process
 install_pacman_package strace # System call tracer
 
-# Packages (arch-specific):
+log_info "Installing arch-specific packages."
 
 install_pacman_package fd # Simple, fast and user-friendly alternative to find
 install_pacman_package git-delta # Syntax-highlighting pager for git and diff output

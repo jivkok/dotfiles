@@ -29,7 +29,7 @@ _zsh=$(command -v zsh)
 
 if ! grep -q "$_zsh" /etc/shells; then
   log_trace "Adding ZSH as supported shell"
-  echo "$_zsh" | sudo tee -a /etc/shells
+  echo "$_zsh" | sudo tee -a /etc/shells >/dev/null
 else
   log_trace "Check: ZSH is supported shell"
 fi

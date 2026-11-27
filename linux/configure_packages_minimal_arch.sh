@@ -9,10 +9,10 @@ source "$dotdir/setup/setup_functions.sh"
 
 log_info "Configuring packages for Linux (Arch and derivative distros) ..."
 
-log_trace "Upgrading existing packages."
+log_info "Upgrading existing packages."
 sudo pacman -Syu --noconfirm
 
-log_trace "Installing packages."
+log_info "Installing common packages."
 
 # Common
 install_pacman_package bat
@@ -31,7 +31,7 @@ install_pacman_package htop
 install_pacman_package lsof
 install_pacman_package strace
 
-# arch-specific:
+log_info "Installing arch-specific packages."
 
 install_pacman_package fd
 

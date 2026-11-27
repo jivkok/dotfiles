@@ -9,10 +9,10 @@ source "$dotdir/setup/setup_functions.sh"
 
 log_info "Configuring packages for Linux (Debian and derivative distros) ..."
 
-log_trace "Upgrading existing packages."
+log_info "Upgrading existing packages."
 sudo apt-get update -y --fix-missing -qq && sudo apt-get upgrade -y -qq
 
-log_trace "Installing packages."
+log_info "Installing common packages."
 
 # Common
 install_apt_package bat
@@ -31,7 +31,7 @@ install_apt_package htop
 install_apt_package lsof
 install_apt_package strace
 
-# debian-specific:
+log_info "Installing debian-specific packages."
 
 install_apt_package fd-find
 install_apt_package locales

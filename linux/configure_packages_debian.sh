@@ -12,9 +12,7 @@ log_info "Configuring packages for Linux (Debian and derivative distros) ..."
 log_info "Upgrading existing packages."
 sudo apt-get update -y --fix-missing -qq && sudo apt-get upgrade -y -qq
 
-log_info "Installing packages."
-
-# Packages (distro-agnostic):
+log_info "Installing common packages."
 
 # Common
 install_apt_package bat # cat replacement with syntax highlighting, git integration
@@ -56,19 +54,21 @@ install_apt_package ltrace # Tracks runtime library calls in dynamically linked 
 install_apt_package nethogs # Net top tool grouping bandwidth per process
 install_apt_package strace # System call tracer
 
-# Packages (debian-specific):
+log_info "Installing debian-specific packages."
 
 install_apt_package fd-find # Simple, fast and user-friendly alternative to find
 install_apt_package git-extras # Extra commands for git
 install_apt_package silversearcher-ag # very fast grep-like program, alternative to ack-grep
 
 if _has go; then
-log_trace "Installing Go tools."
+log_info "Installing Go tools."
 go install github.com/jesseduffield/lazygit # terminal ui for git
 go install github.com/jesseduffield/lazydocker # terminal ui for docker and docker-compose
+else
+log_warning "go not found in PATH; skipping Go tools."
 fi
 
-log_trace "Installing non-packaged software."
+log_info "Installing debian-specific non-packaged software."
 
 # shellcheck shell=bash
 # Starship: shell-agnostic prompt

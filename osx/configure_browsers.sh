@@ -351,6 +351,8 @@ main() {
     return 0
   fi
 
+  log_info "Configuring browsers ..."
+
   # ─── Install browsers ────────────────────────────────────────────────────────
 
   log_info "Installing browsers ..."
@@ -496,7 +498,7 @@ ${FFDX_COMMON_PREFS}"
   fi
 
   log_trace "Manual steps required — see script header."
-  log_info "Installing browsers done."
+  log_info "Configuring browsers done."
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
