@@ -583,4 +583,54 @@ rm -f "$stamp" "$build_log"
 STUB_CURL_OUT="9.9.9" launch >/dev/null
 check "docker build with CLAUDE_CODE_VERSION=9.9.9" grep -qxF "CLAUDE_CODE_VERSION=9.9.9" "$build_log"
 
+
+log_trace "--- claude-code-docker.sh: context integrations (context_mode:/codegraph:) ---"
+date +%Y-%m-%d > "$stamp"
+cm_mount="${state}/ai-claude-code/context-mode:/home/claude/.context-mode"
+rm -f "$run_log"
+launch >/dev/null
+check "default: CC_CONTEXT_MODE=1" grep -qxF CC_CONTEXT_MODE=1 "$env_file_log"
+check "default: CC_CODEGRAPH=1" grep -qxF CC_CODEGRAPH=1 "$env_file_log"
+check "default: Context Mode state mounted" has_arg_pair -v "$cm_mount"
+check "default: Context Mode state dir created" test -d "${state}/ai-claude-code/context-mode"
+check_not "no rtk anywhere in the run args" grep -qw rtk "$run_log"
+
+for _parser in fallback yq; do
+  if [ "$_parser" = yq ]; then _lp="$YQ_PATH"; else _lp="$STUB_PATH"; fi
+  printf 'context_mode: false   # off here\ncodegraph: false\n' > "${work}/.aiproj"
+  rm -f "$run_log"
+  LAUNCH_PATH="$_lp" launch >/dev/null
+  check "config false: CC_CONTEXT_MODE=0 ($_parser parser)" grep -qxF CC_CONTEXT_MODE=0 "$env_file_log"
+  check "config false: CC_CODEGRAPH=0 ($_parser parser)" grep -qxF CC_CODEGRAPH=0 "$env_file_log"
+  check_not "config false: no Context Mode state mount ($_parser parser)" grep -qF "/home/claude/.context-mode" "$run_log"
+done
+
+printf 'codegraph: false\n' > "${work}/.aiproj"
+printf 'codegraph: true\n' > "${work}/.aiproj.local"
+rm -f "$run_log"
+launch >/dev/null
+check ".aiproj.local replaces codegraph:" grep -qxF CC_CODEGRAPH=1 "$env_file_log"
+rm -f "${work}/.aiproj.local"
+
+printf 'context_mode: false\n' > "${work}/.aiproj"
+rm -f "$run_log"
+launch -e CC_CONTEXT_MODE=1 >/dev/null
+check "CLI -e overrides config: CC_CONTEXT_MODE=1" grep -qxF CC_CONTEXT_MODE=1 "$env_file_log"
+assert_eq "CLI -e overrides config: one entry" "1" "$(grep -c '^CC_CONTEXT_MODE=' "$env_file_log")"
+check "CLI -e overrides config: state mounted" has_arg_pair -v "$cm_mount"
+rm -f "${work}/.aiproj" "$run_log"
+launch -e CC_CODEGRAPH=0 >/dev/null
+check "CLI -e CC_CODEGRAPH=0" grep -qxF CC_CODEGRAPH=0 "$env_file_log"
+rm -f "$run_log"
+CC_CONTEXT_MODE=0 launch -e CC_CONTEXT_MODE >/dev/null
+check_not "passthrough -e CC_CONTEXT_MODE (host 0): no state mount" grep -qF "/home/claude/.context-mode" "$run_log"
+
+printf 'codegraph: maybe\n' > "${work}/.aiproj"
+rm -f "$run_log"
+run_capture launch
+assert_eq "invalid codegraph value: exit code" "1" "$rc"
+assert_contains "invalid codegraph value: message" 'invalid codegraph value "maybe"' "$out"
+assert_file_absent "$run_log"
+rm -f "${work}/.aiproj"
+
 finish_test

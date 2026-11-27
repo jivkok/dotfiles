@@ -236,6 +236,25 @@ IFS=$'\n\t'
 #                         # warning is logged every run) - use a dedicated key
 #                         # scoped to just the repos needed.
 #
+#   context_mode: true    # Context integrations, both on by default; each
+#   codegraph: true       # false switches one off for this project (see
+#                         # docs/cc-docker-integrations.md for what they do,
+#                         # where their state lives and how to troubleshoot):
+#                         #   context_mode - Context Mode: sandboxed command
+#                         #     execution and indexed retrieval of large
+#                         #     output (ctx_* tools); state persisted per host
+#                         #     in $STATE_DIR/context-mode, mounted only while
+#                         #     it is enabled.
+#                         #   codegraph - CodeGraph: structural code index
+#                         #     (codegraph_explore); the workspace is indexed
+#                         #     in the background at each start, into its own
+#                         #     .codegraph/ (hidden via .git/info/exclude).
+#                         # Passed to the container as CC_CONTEXT_MODE /
+#                         # CC_CODEGRAPH (1|0), so a one-off override works
+#                         # too: -e CC_CODEGRAPH=0. Only true/false are
+#                         # accepted; a later .aiproj.local value replaces an
+#                         # earlier one.
+#
 # Builds the image automatically the first time it's needed for the current
 # ai/claude-code/BUILD number, tagged <claude_code_version>.<build_number>
 # (e.g. 2.1.270.1) - the Claude Code version is resolved from
@@ -497,6 +516,8 @@ CFG_WORKTREES=false
 CFG_SKILLS_MODE=true # true | false | list
 CFG_SKILLS=()
 CFG_SSH=()
+CFG_CONTEXT_MODE=true
+CFG_CODEGRAPH=true
 # ${arr[@]+"${arr[@]}"} (used wherever an array that may be empty is expanded):
 # a plain quoted expansion of an empty array is an "unbound variable" error under
 # `set -u` on bash <4.4 (macOS's /bin/bash is 3.2); this expands to nothing.
@@ -511,6 +532,10 @@ for _f in ${_config_files[@]+"${_config_files[@]}"}; do
   [ -n "$_v" ] && CFG_DOCKER="$_v"
   _v="$(_cfg_scalar "$_f" worktrees)"
   [ -n "$_v" ] && CFG_WORKTREES="$_v"
+  _v="$(_cfg_scalar "$_f" context_mode)"
+  [ -n "$_v" ] && CFG_CONTEXT_MODE="$_v"
+  _v="$(_cfg_scalar "$_f" codegraph)"
+  [ -n "$_v" ] && CFG_CODEGRAPH="$_v"
   _v="$(_cfg_scalar "$_f" skills)"
   case "$_v" in
     true | false)
@@ -525,6 +550,18 @@ for _f in ${_config_files[@]+"${_config_files[@]}"}; do
         CFG_SKILLS_MODE=list
         CFG_SKILLS=(${_skills_found[@]+"${_skills_found[@]}"})
       fi
+      ;;
+  esac
+done
+
+# context_mode:/codegraph: are on/off switches; reject anything else (e.g. a
+# typo) before any slow image build rather than guess what was meant.
+for _k in context_mode:"$CFG_CONTEXT_MODE" codegraph:"$CFG_CODEGRAPH"; do
+  case "${_k#*:}" in
+    true | false) ;;
+    *)
+      log_error "claude-code-docker.sh: invalid ${_k%%:*} value \"${_k#*:}\" (expected true or false)."
+      exit 1
       ;;
   esac
 done
@@ -710,7 +747,14 @@ fi
 # literal, written to a 0600 env-file rather than argv so it stays out of
 # `ps`. Docker applies every --env-file before any -e, whatever their order,
 # so precedence is resolved here instead: each NAME reaches docker once.
-_env_all=(${CFG_ENV[@]+"${CFG_ENV[@]}"} ${CLI_ENV[@]+"${CLI_ENV[@]}"})
+# The integration switches go first, so an env: entry or a CLI -e of the same
+# NAME overrides them like any other.
+_b01() { if [ "$1" = "true" ]; then echo 1; else echo 0; fi; }
+_env_all=(
+  "CC_CONTEXT_MODE=$(_b01 "$CFG_CONTEXT_MODE")"
+  "CC_CODEGRAPH=$(_b01 "$CFG_CODEGRAPH")"
+  ${CFG_ENV[@]+"${CFG_ENV[@]}"} ${CLI_ENV[@]+"${CLI_ENV[@]}"}
+)
 for _e in ${_env_all[@]+"${_env_all[@]}"}; do
   _name="${_e%%=*}"
   if [[ ! "$_name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
@@ -970,6 +1014,25 @@ if _uses_recipe uv; then
   mkdir -p "$STATE_DIR/uv-cache"
   docker_args+=(-v "$STATE_DIR/uv-cache:/home/claude/.cache/uv")
 fi
+
+# Context Mode keeps one SQLite index per project under ~/.context-mode; the
+# image's home isn't writable by the host uid, and --rm would lose it anyway.
+# Mounted only when Context Mode is on (its effective CC_CONTEXT_MODE value,
+# after env:/-e overrides; a passthrough reads the host's value).
+_cm_value=""
+for _e in ${_env_all[@]+"${_env_all[@]}"}; do
+  case "$_e" in
+    CC_CONTEXT_MODE=*) _cm_value="${_e#*=}" ;;
+    CC_CONTEXT_MODE) [ -n "${CC_CONTEXT_MODE+x}" ] && _cm_value="$CC_CONTEXT_MODE" ;;
+  esac
+done
+case "$_cm_value" in
+  0 | false | no | off) ;;
+  *)
+    mkdir -p "$STATE_DIR/context-mode"
+    docker_args+=(-v "$STATE_DIR/context-mode:/home/claude/.context-mode")
+    ;;
+esac
 
 # CLAUDE_ADD_DIRS tracks the container-side path of every mount beyond the
 # primary workspace mount, so Claude Code's own directory scoping (via

@@ -2,10 +2,9 @@
 set -uo pipefail
 # Seeds a freshly (or empty) persisted ~/.claude/ — bind-mounted from the
 # host by claude-code-docker.sh, so it starts out empty on a new host —
-# with this image's build-time defaults (notably rtk's global hook
-# registration from `rtk init -g`), snapshotted at build time into
-# /opt/claude-defaults. Without this, mounting an empty host directory
-# straight onto ~/.claude would silently shadow that hook config away.
+# with this image's build-time defaults (settings.json), snapshotted at build
+# time into /opt/claude-defaults. Without this, mounting an empty host
+# directory straight onto ~/.claude would silently shadow them away.
 # Runs only once per host (skipped once settings.json exists there).
 if [ -d /opt/claude-defaults ] && [ ! -e "$HOME/.claude/settings.json" ]; then
   mkdir -p "$HOME/.claude"
@@ -29,6 +28,26 @@ if [ -f "$HOME/.ssh/config" ] &&
     export NSS_WRAPPER_PASSWD=/tmp/nss-passwd NSS_WRAPPER_GROUP=/tmp/nss-group
     export LD_PRELOAD="${_nss_lib}${LD_PRELOAD:+:$LD_PRELOAD}"
   fi
+fi
+
+# Context integrations (docs/cc-docker-integrations.md): migrate persisted
+# config left by older images (RTK), then load the enabled integrations into
+# this `claude` invocation as session-only plugins. CC_CONTEXT_MODE /
+# CC_CODEGRAPH (set by claude-code-docker.sh from .aiproj) switch them off.
+# cc-configure-integrations never fails; a broken integration is skipped with
+# a warning so claude still starts.
+if [ "${1:-}" = "claude" ] && command -v cc-configure-integrations >/dev/null 2>&1; then
+  _cc_args=()
+  while IFS= read -r _a; do [ -n "$_a" ] && _cc_args+=("$_a"); done \
+    < <(cc-configure-integrations)
+  shift
+  set -- claude ${_cc_args[@]+"${_cc_args[@]}"} "$@"
+  # Index (or refresh) the workspace's CodeGraph in the background: claude
+  # starts immediately; the MCP server picks the index up once it exists.
+  case "${CC_CODEGRAPH:-1}" in
+    0 | false | no | off) ;;
+    *) (setsid cc-configure-integrations codegraph-init "$PWD" </dev/null >/dev/null 2>&1 &) ;;
+  esac
 fi
 
 exec "$@"

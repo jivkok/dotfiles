@@ -1,8 +1,12 @@
 # Claude Code CLI sandbox image.
 #
-# Installs Claude Code via its native installer (no Node/npm dependency) and
-# embeds rtk (Rust Token Killer, https://github.com/rtk-ai/rtk) with its
-# Claude Code hook active by default for token savings. Intended to be run
+# Installs Claude Code via its native installer, plus two context
+# integrations loaded into every `claude` session by the entrypoint (see
+# docs/cc-docker-integrations.md): Context Mode (sandboxed execution and
+# indexed retrieval of large tool output) and CodeGraph (a structural code
+# index exposed over MCP). Both are npm packages pinned below, so the image
+# carries Node.js 24 (the one major both packages' engines accept; Claude
+# Code itself doesn't need it). Intended to be run
 # via ai/claude-code/claude-code-docker.sh, which builds this image on first
 # use and mounts a project directory at its own real host path, not a fixed
 # /workspace (see that script's WORKSPACE_DIR comment for why: it keeps
@@ -100,36 +104,74 @@ WORKDIR ${HOME}
 # is latest, so this build is reproducible.
 RUN curl -fsSL https://claude.ai/install.sh | bash -s "${CLAUDE_CODE_VERSION}"
 
-# rtk (token savings) — install, then register its Claude Code hook.
-# --auto-patch is required here: `rtk init -g` alone prompts interactively
-# to patch settings.json and silently defaults to "no" with no TTY (as
-# during this very `docker build`), so without it the hook is never
-# actually registered.
-RUN curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh \
-  && rtk init -g --auto-patch
-
 # Default to Claude Code's fullscreen (alternate-screen) TUI rather than the
 # inline default, matching the user's own native settings — otherwise
 # interactive use hits the "switch to fullscreen?" prompt every time on a
 # fresh container until manually accepted.
-RUN jq '. + {"tui": "fullscreen"}' "${HOME}/.claude/settings.json" >/tmp/settings.json \
+RUN mkdir -p "${HOME}/.claude" \
+  && { cat "${HOME}/.claude/settings.json" 2>/dev/null || echo '{}'; } \
+  | jq '. + {"tui": "fullscreen"}' >/tmp/settings.json \
   && mv /tmp/settings.json "${HOME}/.claude/settings.json"
 
-# Snapshot the resulting ~/.claude/ (rtk's hook registration, etc.) so the
-# entrypoint can re-seed it into a persisted (initially empty) host mount at
-# that same path — otherwise that mount would shadow it away permanently.
-# Made world-readable (a+rX): it's a static local template, not sensitive,
-# and the entrypoint reads it as whatever arbitrary uid the host runs the
-# container as (see claude-code-docker.sh), not necessarily this image's
-# own claude user — some of the original files (settings.json, RTK.md)
-# came out of `rtk init` owner-only, which a different uid can't read.
 USER root
+
+# ── Context integrations (docs/cc-docker-integrations.md) ────────────────────
+# Versions are pinned here and changed only by editing them and bumping
+# BUILD, like the rest of this recipe; nothing is installed or upgraded at
+# container start (the runtime uid can't write here anyway, so the tools'
+# own self-upgrade commands are deliberately unavailable).
+ARG NODE_MAJOR=24
+ARG CONTEXT_MODE_VERSION=2.2.4
+ARG CODEGRAPH_VERSION=1.6.4
+# Anonymous usage stats are on by default in CodeGraph; Context Mode has
+# none. Local-only processing is the point of both.
+ENV CODEGRAPH_TELEMETRY=0 DO_NOT_TRACK=1
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | bash - \
+  && apt-get install -y -qq --no-install-recommends nodejs \
+  && rm -rf /var/lib/apt/lists/* \
+  && npm i -g --no-fund --no-audit \
+    "context-mode@${CONTEXT_MODE_VERSION}" \
+    "@colbymchenry/codegraph@${CODEGRAPH_VERSION}" \
+  && npm cache clean --force \
+  && rm -rf /root/.npm
+# /opt/cc-integrations holds one Claude Code plugin per integration, which
+# the entrypoint loads per session with `claude --plugin-dir` (nothing is
+# written into the persisted ~/.claude, so disabling one = not loading it):
+#   context-mode/ - the npm package itself, which ships as a Claude Code
+#                   plugin (`context-mode setup` installs exactly this dir).
+#   codegraph/    - ours (plugins/codegraph): CodeGraph's MCP server and
+#                   prompt hook, i.e. what `codegraph install` would write
+#                   into the global config, plus its CLAUDE.md guidance,
+#                   extracted here from that same installer so it tracks
+#                   the pinned version.
+COPY plugins/ /opt/cc-integrations/
+RUN ln -s "$(npm root -g)/context-mode" /opt/cc-integrations/context-mode \
+  && export HOME=/tmp/cg-install && mkdir -p "$HOME" && echo '{}' >"$HOME/.claude.json" \
+  && codegraph install --yes --target=claude --location=global --no-permissions >/dev/null \
+  && sed -n '/<!-- CODEGRAPH_START -->/,/<!-- CODEGRAPH_END -->/p' "$HOME/.claude/CLAUDE.md" \
+    | sed '1d;$d' >/opt/cc-integrations/codegraph/instructions.md \
+  && grep -q codegraph_explore /opt/cc-integrations/codegraph/instructions.md \
+  && jq -e '.mcpServers.codegraph.args == ["serve","--mcp"]' "$HOME/.claude.json" >/dev/null \
+  && jq -e '[.hooks.UserPromptSubmit[].hooks[].command] | index("codegraph prompt-hook")' \
+    "$HOME/.claude/settings.json" >/dev/null \
+  && rm -rf "$HOME" \
+  && chmod -R a+rX /opt/cc-integrations
+COPY configure-integrations.sh /usr/local/bin/cc-configure-integrations
+
+# Snapshot the resulting ~/.claude/ (default settings) so the entrypoint can
+# re-seed it into a persisted (initially empty) host mount at that same path
+# — otherwise that mount would shadow it away permanently. Made
+# world-readable (a+rX): it's a static local template, not sensitive, and
+# the entrypoint reads it as whatever arbitrary uid the host runs the
+# container as (see claude-code-docker.sh), not necessarily this image's
+# own claude user.
 RUN mkdir -p /opt/claude-defaults \
   && cp -a "${HOME}/.claude/." /opt/claude-defaults/ \
   && chown -R "${CLAUDE_USER}:${CLAUDE_USER}" /opt/claude-defaults \
   && chmod -R a+rX /opt/claude-defaults
 COPY entrypoint.sh /usr/local/bin/claude-entrypoint.sh
-RUN chmod +x /usr/local/bin/claude-entrypoint.sh
+RUN chmod +x /usr/local/bin/claude-entrypoint.sh /usr/local/bin/cc-configure-integrations
 USER ${CLAUDE_USER}
 
 WORKDIR /workspace

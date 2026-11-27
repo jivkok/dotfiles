@@ -14,7 +14,8 @@ sublimetext/configure_sublimetext.sh        # TODO: test (follow-up)
 # Not testable in the Linux/Docker test environments.
 osx/alfred.sh                               # macOS GUI app (Alfred) configuration only
 osx/XBarPlugins/*                           # macOS menu-bar plugin; depends on macOS-only top/ifconfig output
-ai/claude-code/entrypoint.sh                # runs only as the ai/claude-code container entrypoint
+
+ai/claude-code/verify-integrations.sh       # is itself the manual functional check (needs Docker, the image and Claude auth); offline parts are in test-cc-docker-integrations.sh
 
 # Inputs to other scripts rather than scripts under test.
 linux/packages_shell_debian_1.sh            # generator input; inlined into linux/configure_packages_debian.sh
