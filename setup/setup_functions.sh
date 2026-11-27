@@ -681,6 +681,36 @@ function ver {
 }
 
 #######################################
+# Succeeds when <path>, with every symlink resolved, lies inside <dir>
+# (e.g. ~/.bashrc linked to <repo>/bash/.bashrc). Works for dangling links.
+# Arguments:
+#   $1 - path
+#   $2 - directory
+# Returns:
+#   0 if inside, 1 otherwise
+_resolves_into() {
+  local path="$1" dir resolved
+  [ -L "$path" ] || [ -e "$path" ] || return 1
+  dir="$(cd "$2" 2>/dev/null && pwd -P)" || return 1
+  # Follow the link chain by hand: BSD readlink has no -f before macOS 12.3,
+  # and GNU readlink -f fails on some dangling chains.
+  local hops=0 target
+  while [ -L "$path" ] && [ "$hops" -lt 40 ]; do
+    target="$(readlink "$path")"
+    case "$target" in
+      /*) path="$target" ;;
+      *) path="$(dirname "$path")/$target" ;;
+    esac
+    hops=$((hops + 1))
+  done
+  resolved="$(cd "$(dirname "$path")" 2>/dev/null && pwd -P)/$(basename "$path")" || return 1
+  case "$resolved" in
+    "$dir"/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+#######################################
 # Pins the dotfiles repo location in a shell profile (~/.bashrc, ~/.zshrc).
 # Writes
 #   export DOTFILES="${DOTFILES:-<absolute repo path>}"
@@ -697,6 +727,15 @@ function ver {
 set_dotfiles_root() {
   local profile="$1" root escaped tmp
   root="$(cd "$2" && pwd -P)"
+  # A profile linked into the repo is a tracked file: writing would put this
+  # machine's absolute path into it. Its own default ($HOME/dotfiles) applies.
+  if _resolves_into "$profile" "$root"; then
+    log_trace "'$profile' links into the dotfiles repo; leaving it unchanged."
+    if [ "$root" != "$(cd "$HOME/dotfiles" 2>/dev/null && pwd -P)" ]; then
+      log_warning "'$profile' links into the repo, which is not at \$HOME/dotfiles: export DOTFILES=\"$root\" (e.g. in ~/.profile_local.sh or your login environment)."
+    fi
+    return 0
+  fi
   escaped="$(printf '%s' "$root" | sed 's/[\\"$`]/\\&/g')"
   tmp="$(mktemp)"
   # The value goes through ENVIRON: awk -v would interpret backslash escapes.
@@ -735,6 +774,13 @@ set_dotfiles_root() {
 append_or_merge_file() {
   local source_file="$1"
   local target_file="$2"
+
+  # Linked into this dotfiles repo (normally to source_file itself): a tracked
+  # file, never written through. Covers dangling links, which cp would otherwise follow.
+  if _resolves_into "$target_file" "$(dirname "${BASH_SOURCE[0]}")/.."; then
+    log_trace "'$target_file' links into the dotfiles repo; leaving it unchanged."
+    return 0
+  fi
 
   if [ ! -f "$target_file" ]; then
     log_trace "Copying '$source_file' into '$target_file'"

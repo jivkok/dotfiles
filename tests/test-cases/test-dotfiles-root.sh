@@ -125,4 +125,47 @@ for f in .bashrc .zshrc; do
   check_not "$f: no DOTFILES re-export left" grep -qxF 'export DOTFILES="$dotdir"' "${home}/${f}"
 done
 
+# ── Profiles symlinked into the repo ──────────────────────────────────────────
+# Linking ~/.bashrc to <repo>/bash/.bashrc is a supported layout; setup must not
+# write through such a link into the tracked file (the pinned absolute path would
+# replace the portable $HOME/dotfiles default). Runs last: on failure it changes
+# the repo copy the sections above read.
+log_trace "--- profiles symlinked into the repo ---"
+home="$(new_home linked)"
+ln -s "$copy" "${home}/dotfiles"
+ln -s "${home}/dotfiles/bash/.bashrc" "${home}/.bashrc"   # via ~/dotfiles, like a real setup
+ln -s "${copy}/zsh/.zshrc" "${home}/.zshrc"
+ln -s "${copy}/bash/.bash_profile.missing" "${home}/.bash_profile"   # dangling link into the repo
+repo_sums() { cksum "${copy}/bash/.bashrc" "${copy}/zsh/.zshrc" "${copy}/bash/.bash_profile"; }
+before="$(repo_sums)"
+for run in 1 2; do
+  HOME="$home" bash "${copy}/setup/configure_shell_profiles.sh" >/dev/null 2>&1
+  assert_eq "run ${run}: tracked profiles unchanged" "$before" "$(repo_sums)"
+done
+check ".bashrc is still a symlink" test -L "${home}/.bashrc"
+check ".zshrc is still a symlink" test -L "${home}/.zshrc"
+check ".bash_profile is still a symlink" test -L "${home}/.bash_profile"
+check_not "nothing created through the dangling link" test -e "${copy}/bash/.bash_profile.missing"
+for sh in bash zsh; do
+  out="$(shell_env "$home" "$sh")"
+  assert_eq "$sh: linked profile still resolves the repo" "${home}/dotfiles" "$(field DOT "$out")"
+done
+
+log_trace "--- linked profiles, repo not at ~/dotfiles: warns ---"
+home="$(new_home linked-elsewhere)"
+ln -s "${copy}/bash/.bashrc" "${home}/.bashrc"
+out="$(HOME="$home" bash "${copy}/setup/configure_shell_profiles.sh" 2>&1)"
+assert_contains "warns to export DOTFILES" "export DOTFILES" "$out"
+assert_eq "tracked profiles still unchanged" "$before" "$(repo_sums)"
+
+# A link to a file outside the repo is the user's own profile: still pinned.
+log_trace "--- profile symlinked outside the repo ---"
+home="$(new_home linked-outside)"
+mkdir -p "${home}/mine"
+cp "${copy}/bash/.bashrc" "${home}/mine/bashrc"
+ln -s "${home}/mine/bashrc" "${home}/.bashrc"
+HOME="$home" bash "${copy}/setup/configure_shell_profiles.sh" >/dev/null 2>&1
+check "outside link kept" test -L "${home}/.bashrc"
+assert_file_content "${home}/mine/bashrc" "export DOTFILES=\"\${DOTFILES:-${copy}}\""
+
 finish_test
