@@ -142,6 +142,9 @@ Apps grouped by category. Placement shown for the 3-monitor setup (`3monitors-3p
 | Console | Low | Reference | — | Bottom (new log entries) | Passive | System | Needs height | Laptop — full | Glance-only; log output grows downward |
 | KeePassXC | Low | Reference | — | — | Active (on demand) | System | Flexible | Laptop — full | |
 | KeePassium | Low | Reference | — | — | Active (on demand) | System | Flexible | Laptop — full | iOS-style macOS variant of KeePass |
+| Notes | High | Mixed | — | — | Active (on demand) | Personal | Flexible | Laptop — full | Always on the laptop screen, regardless of monitor count (except 2monitors-external, which has no laptop) |
+| Yogurt | High | Reference | — | — | Active (on demand) | Personal | Flexible | Laptop — full | Always on the laptop screen, regardless of monitor count (except 2monitors-external, which has no laptop) |
+| Windows App | Low | Reference | — | — | Active | Work | Flexible | Laptop — full | Always on the laptop screen, regardless of monitor count (except 2monitors-external, which has no laptop) |
 
 ---
 
@@ -184,6 +187,9 @@ Position key:
 | System & Utilities | **Console** | Full | Laptop | P ½T | Laptop | Laptop |
 | System & Utilities | **KeePassium** | Full | Laptop | P ½B | Laptop | Laptop |
 | System & Utilities | **KeePassXC** | Full | Laptop | P ½B | Laptop | Laptop |
+| System & Utilities | **Notes** | Full | Laptop | — | Laptop | Laptop |
+| System & Utilities | **Yogurt** | Full | Laptop | — | Laptop | Laptop |
+| System & Utilities | **Windows App** | Full | Laptop | — | Laptop | Laptop |
 
 ---
 
@@ -208,3 +214,5 @@ Only high-frequency apps earn a shortcut — low-frequency apps don't warrant th
 | `hyper+w`     | Microsoft Edge            | **W**ork browser                            |
 | `hyper+c`     | Claude                    | **C**laude                                  |
 | `hyper+o`     | Microsoft Outlook         | **O**utlook                                 |
+| `hyper+n`     | Notes                     | **N**otes                                   |
+| `hyper+y`     | Yogurt                    | **Y**ogurt                                  |

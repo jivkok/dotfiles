@@ -93,6 +93,9 @@ layout 1monitor 'Console':REPEAT            ${full}
 layout 1monitor 'Finder':REPEAT             ${lefthalf}
 layout 1monitor 'KeePassium':REPEAT         ${full}
 layout 1monitor 'KeePassXC':REPEAT          ${full}
+layout 1monitor 'Notes':REPEAT              ${full}
+layout 1monitor 'Yogurt':REPEAT             ${full}
+layout 1monitor 'Windows App':REPEAT        ${full}
 
 ## 2monitors
 # Terminals
@@ -127,6 +130,9 @@ layout 2monitors 'Console':REPEAT            ${full} ${mon-laptop}
 layout 2monitors 'Finder':REPEAT             ${top_leftthird} ${mon-landscape}
 layout 2monitors 'KeePassium':REPEAT         ${full} ${mon-laptop}
 layout 2monitors 'KeePassXC':REPEAT          ${full} ${mon-laptop}
+layout 2monitors 'Notes':REPEAT              ${full} ${mon-laptop}
+layout 2monitors 'Yogurt':REPEAT             ${full} ${mon-laptop}
+layout 2monitors 'Windows App':REPEAT        ${full} ${mon-laptop}
 
 ## 2monitors-external
 # Terminals
@@ -195,6 +201,9 @@ layout 3monitors-2p 'Console':REPEAT            ${full} ${mon-laptop}
 layout 3monitors-2p 'Finder':REPEAT             ${full} ${mon-laptop}
 layout 3monitors-2p 'KeePassium':REPEAT         ${full} ${mon-laptop}
 layout 3monitors-2p 'KeePassXC':REPEAT          ${full} ${mon-laptop}
+layout 3monitors-2p 'Notes':REPEAT              ${full} ${mon-laptop}
+layout 3monitors-2p 'Yogurt':REPEAT             ${full} ${mon-laptop}
+layout 3monitors-2p 'Windows App':REPEAT        ${full} ${mon-laptop}
 
 ## 3monitors-2p-lowres
 # Terminals
@@ -229,6 +238,9 @@ layout 3monitors-2p-lowres 'Console':REPEAT            ${full} ${mon-laptop}
 layout 3monitors-2p-lowres 'Finder':REPEAT             ${full} ${mon-laptop}
 layout 3monitors-2p-lowres 'KeePassium':REPEAT         ${full} ${mon-laptop}
 layout 3monitors-2p-lowres 'KeePassXC':REPEAT          ${full} ${mon-laptop}
+layout 3monitors-2p-lowres 'Notes':REPEAT              ${full} ${mon-laptop}
+layout 3monitors-2p-lowres 'Yogurt':REPEAT             ${full} ${mon-laptop}
+layout 3monitors-2p-lowres 'Windows App':REPEAT        ${full} ${mon-laptop}
 
 ## 3monitors-3p
 # Terminals
@@ -263,6 +275,9 @@ layout 3monitors-3p 'Console':REPEAT            ${full} ${mon-laptop}
 layout 3monitors-3p 'Finder':REPEAT             ${full} ${mon-laptop}
 layout 3monitors-3p 'KeePassium':REPEAT         ${full} ${mon-laptop}
 layout 3monitors-3p 'KeePassXC':REPEAT          ${full} ${mon-laptop}
+layout 3monitors-3p 'Notes':REPEAT              ${full} ${mon-laptop}
+layout 3monitors-3p 'Yogurt':REPEAT             ${full} ${mon-laptop}
+layout 3monitors-3p 'Windows App':REPEAT        ${full} ${mon-laptop}
 
 ## 3monitors-3p-lowres
 # Terminals
@@ -297,6 +312,9 @@ layout 3monitors-3p-lowres 'Console':REPEAT            ${full} ${mon-laptop}
 layout 3monitors-3p-lowres 'Finder':REPEAT             ${full} ${mon-laptop}
 layout 3monitors-3p-lowres 'KeePassium':REPEAT         ${full} ${mon-laptop}
 layout 3monitors-3p-lowres 'KeePassXC':REPEAT          ${full} ${mon-laptop}
+layout 3monitors-3p-lowres 'Notes':REPEAT              ${full} ${mon-laptop}
+layout 3monitors-3p-lowres 'Yogurt':REPEAT             ${full} ${mon-laptop}
+layout 3monitors-3p-lowres 'Windows App':REPEAT        ${full} ${mon-laptop}
 
 # Bindings
 
@@ -344,6 +362,8 @@ bind d:${hyper}     focus 'Firefox Developer Edition'
 bind w:${hyper}     focus 'Microsoft Edge'
 bind c:${hyper}     focus 'Claude'
 bind o:${hyper}     focus 'Microsoft Outlook'
+bind n:${hyper}     focus 'Notes'
+bind y:${hyper}     focus 'Yogurt'
 
 # Shortcut hints
 bind a:${hyper} shell "/Users/jivko/bin/slate-focus-shortcuts.swift"
