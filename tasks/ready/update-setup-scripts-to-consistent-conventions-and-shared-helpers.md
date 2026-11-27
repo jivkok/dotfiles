@@ -225,3 +225,14 @@ present/up-to-date, `2` = error.
 Generated scripts (`configure_packages_*.sh`) are in scope for all conventions. Fixes to
 their logging belong in `generate_distro_package_setup_code.sh`. After any generator change,
 re-run `linux/generate_distro_package_setup_code.sh` to regenerate all four scripts.
+
+**2026-11-27 (task-folder tidy):** Most of this task landed in commit f4a6fde, but the file
+was never moved to done/ and was left duplicated in ready/ and in-progress/ (the in-progress
+copy was removed). The five "In-scope scripts — logging" criteria are still unchecked, and a
+spot check shows real gaps:
+- no `log_info "Configuring <Tool> ..."` bookends: `tmux/configure_tmux.sh`, `vim/configure_vim.sh`,
+  `vscode/configure_vscode.sh`;
+- `echo`/`printf` lines (check whether they are user-facing or file content):
+  `bin/configure_fonts.sh` (8), `osx/configure_browsers.sh` (10), `vscode/configure_vscode.sh` (6),
+  `ai/configure_opencode.sh`, `docker/configure_docker.sh`, `zsh/configure_zsh.sh` (1 each).
+Remaining scope: verify and finish only the logging criteria; everything else is done.
