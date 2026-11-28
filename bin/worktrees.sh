@@ -119,7 +119,7 @@ Options (anywhere after the command; `--` ends options):
   -t, --template NAME|PATH
                    window template (bare, extended, or your own): new, here
   -a, --agent NAME agent in the template's {agent} pane (cc-docker, claude,
-                   codex, or your own): new, here
+                   codex, opencode, or your own): new, here
   The template and agent apply when a window is created; `new` records them
   for the task, and they are reused when its window is recreated.
 

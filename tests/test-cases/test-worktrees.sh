@@ -1162,6 +1162,7 @@ log_trace "--- options, templates, agents ---"
 # Agent stubs: what the shipped agents run (cc-docker via the docker/curl
 # stubs above).
 write_stub "$STUB_BIN/codex" "echo \"STUB:codex \$*\""
+write_stub "$STUB_BIN/opencode" "echo \"STUB:opencode \$*\""
 ta_repo="$(make_repo master)"
 ta_sess="$(repo_name "$ta_repo")"
 ta_run() { WT_OUT="$(cd "$ta_repo" && env -u WT_TEMPLATE "$WT" "$@" 2>&1)"; WT_STATUS=$?; }
@@ -1192,6 +1193,13 @@ assert_eq "-a codex: titled codex" "codex" "$(ta_titles feature/ta-codex)"
 if skip_unless_linux "pane-content checks need the stub dir to win inside the pane's own login shell"; then
   check "-a codex: runs codex" wait_pane_contains "$(ta_main feature/ta-codex)" "STUB:codex"
 fi
+ta_run new feature/ta-opencode -a opencode
+assert_status "-a opencode: succeeds" 0 "$WT_STATUS"
+assert_eq "-a opencode: titled opencode" "opencode" "$(ta_titles feature/ta-opencode)"
+if skip_unless_linux "pane-content checks need the stub dir to win inside the pane's own login shell"; then
+  check "-a opencode: runs opencode" wait_pane_contains "$(ta_main feature/ta-opencode)" "STUB:opencode"
+fi
+ta_run cleanup feature/ta-opencode --force
 ta_run list
 assert_contains "list: TEMPLATE and AGENT columns" "TEMPLATE   AGENT" "$WT_OUT"
 assert_contains "list: shows a task's template and agent" "extended   claude" "$WT_OUT"
@@ -1268,7 +1276,7 @@ ta_bad() {
   fi
 }
 ta_bad "unknown template" "Unknown template 'nope' (--template). Available: bare extended" feature/ta-e1 new feature/ta-e1 -t nope
-ta_bad "unknown agent" "Unknown agent 'nope' (--agent). Available: cc-docker claude codex" feature/ta-e2 new feature/ta-e2 -a nope
+ta_bad "unknown agent" "Unknown agent 'nope' (--agent). Available: cc-docker claude codex opencode" feature/ta-e2 new feature/ta-e2 -a nope
 ta_bad "missing option value" "Option '--template' needs a value" feature/ta-e3 new feature/ta-e3 --template
 ta_bad "option not valid for open" "Option '--template' is not valid for 'open'" "" open feature/ta-ext --template bare
 ta_bad "option not valid for rebase" "Option '--rex' is not valid for 'rebase'" "" rebase feature/ta-ext --rex

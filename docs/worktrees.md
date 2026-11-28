@@ -10,7 +10,7 @@ Two multiplexers are supported on equal terms: **tmux** and **[Rex](https://rex.
 | `bin/worktrees-rex.sh` | Rex backend (sourced) |
 | `rex/wt.lua` | Rex API work (`rex do`): find, list, create, focus and close windows |
 | `bin/wt-templates/` | Window templates (`bare`, `extended`) and their format (`README`), shared by both backends |
-| `bin/wt-agents.conf` | Agents a template's `{agent}` can run (`cc-docker`, `claude`, `codex`) |
+| `bin/wt-agents.conf` | Agents a template's `{agent}` can run (`cc-docker`, `claude`, `codex`, `opencode`) |
 | `rex/configure_rex.sh` | Rex provisioning (run by `setup/setup.sh`) |
 
 ## Commands
@@ -100,6 +100,7 @@ extended:                                    bare:
 | `cc-docker` (default) | `ai/claude-code/claude-code-docker.sh --name <window>` | Container |
 | `claude` | `claude --name <window>` | **None**: runs on the host with your permissions |
 | `codex` | `codex` | **None**: runs on the host with your permissions |
+| `opencode` | `opencode` | **None**: runs on the host with your permissions |
 
 **Choosing** (first match wins):
 - Template: `--template`, then `WT_TEMPLATE`, then `WT_LAYOUT_FILE` (deprecated, with a notice), then the task's record, then `bare`.

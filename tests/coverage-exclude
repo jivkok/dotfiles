@@ -5,7 +5,6 @@
 # Follow-up: tests planned but not yet written.
 ai/configure_ollama.sh                      # TODO: test (follow-up)
 ai/configure_ollama_models.sh               # TODO: test (follow-up)
-ai/configure_opencode.sh                    # TODO: test (follow-up)
 rust/configure_rust.sh                      # TODO: test (follow-up)
 bin/configure_fonts.sh                      # TODO: test (follow-up)
 linux/generate_distro_package_setup_code.sh # TODO: test (follow-up)
