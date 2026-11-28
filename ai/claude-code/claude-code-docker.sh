@@ -305,10 +305,11 @@ source "$dotdir/setup/setup_functions.sh"
 # together, not just this one's.
 _usage() {
   cat <<'EOF'
-Usage: claude-code-docker.sh [-e NAME | -e NAME=value ...] [-r SESSION_ID] [host_path:container_path ...]
+Usage: claude-code-docker.sh [-e NAME | -e NAME=value ...] [-r SESSION_ID] [--name NAME] [host_path:container_path ...]
 
   -e, --env NAME[=value]    pass a host env var through, or set a literal (repeatable)
   -r, --resume SESSION_ID   resume a previous claude conversation
+  --name NAME               name the claude session (claude --name), e.g. a wt task branch
   -h, --help                show this help
   host_path:container_path  extra directory to bind-mount (also an --add-dir)
 
@@ -319,6 +320,7 @@ EOF
 CLI_ENV=()
 CLI_MOUNTS=()
 RESUME_ID=""
+SESSION_NAME=""
 # Shared by both --resume forms below: a session ID that looks like a flag
 # means the next argument was swallowed by mistake (e.g. a missing value).
 _validate_resume_id() {
@@ -353,6 +355,18 @@ while [ $# -gt 0 ]; do
     --resume=*)
       RESUME_ID="${1#--resume=}"
       _validate_resume_id
+      shift
+      ;;
+    --name)
+      if [ $# -lt 2 ] || [[ "$2" == -* ]]; then
+        log_error "claude-code-docker.sh: --name needs a NAME argument."
+        exit 1
+      fi
+      SESSION_NAME="$2"
+      shift 2
+      ;;
+    --name=*)
+      SESSION_NAME="${1#--name=}"
       shift
       ;;
     -h | --help)
@@ -687,6 +701,18 @@ fi
 #     commands run inside the container resolve on the HOST, so the project
 #     must be visible at its real host path or e.g. `.:/app` would mount the
 #     wrong directory (see the docker: true entry above).
+# TERM to give the container. Rex terminals set TERM=xterm-rex, whose terminfo
+# entry exists only where Rex is installed - not in the image - so programs in
+# the container would fall back to a dumb terminal. Rex is xterm-compatible
+# with 256 colors (and truecolor, forwarded via COLORTERM below), so map it.
+_container_term() {
+  case "$1" in
+    "") printf 'xterm-256color' ;;
+    xterm-rex*) printf 'xterm-256color' ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
 WORKSPACE_DIR="$(pwd)"
 WORKSPACE_MOUNT="$(pwd):${WORKSPACE_DIR}"
 
@@ -708,8 +734,11 @@ docker_args+=(
   --user "$(id -u):$(id -g)"
   # Without a correct TERM, Claude Code can misdetect terminal capabilities
   # (including which clipboard integration path to use).
-  -e "TERM=${TERM:-xterm-256color}"
+  -e "TERM=$(_container_term "${TERM:-}")"
 )
+# Truecolor support is advertised separately from TERM (Rex and most modern
+# terminals set COLORTERM=truecolor); without it Claude Code drops to 256 colors.
+[ -n "${COLORTERM:-}" ] && docker_args+=(-e "COLORTERM=${COLORTERM}")
 
 # Only forward ANTHROPIC_API_KEY if it's actually set in the host shell -
 # it's deliberately not required. Setting it switches Claude Code to
@@ -1100,6 +1129,7 @@ for add_dir in ${CLAUDE_ADD_DIRS[@]+"${CLAUDE_ADD_DIRS[@]}"}; do
 done
 # Validated at parse time (above), before any slow image build runs.
 [ -n "$RESUME_ID" ] && docker_args+=(--resume "$RESUME_ID")
+[ -n "$SESSION_NAME" ] && docker_args+=(--name "$SESSION_NAME")
 
 log_info "Launching ${IMAGE_TAG} ..."
 docker "${docker_args[@]}"

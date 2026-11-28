@@ -25,3 +25,6 @@ bin/heic2jpg.py                             # Python helper; out of scope for th
 vscode/*.py                                 # Python helper; out of scope for the shell test suite
 setup/setup.ps1                             # Windows PowerShell; out of scope
 windows/*.ps1                               # Windows PowerShell; out of scope
+
+# Documentation, not a script.
+bin/wt-templates/README                     # template format reference (docs)

@@ -7,7 +7,8 @@
 - `linux/` — distro-specific package install scripts (Debian/Arch)
 - `windows/` — PowerShell environment + Windows-specific config
 - `misc/` — dotfiles symlinked into `$HOME` (files starting with `.`)
-- `{docker, dotnet, fzf, git, go, nodejs, python, vim, tmux, zsh}/` — component-specific configuration and installers
+- `{docker, dotnet, fzf, git, go, nodejs, python, rex, vim, tmux, zsh}/` — component-specific configuration and installers
+- `bin/worktrees.sh` (`wt`) — Git worktree tasks with tmux or Rex workspaces; window templates in `bin/wt-templates/`, agents in `bin/wt-agents.conf`, Rex backend in `bin/worktrees-rex.sh` + `rex/wt.lua` — see `docs/worktrees.md`
 
 ## Repo location
 

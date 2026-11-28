@@ -1,0 +1,44 @@
+Window templates for bin/worktrees.sh (wt)
+==========================================
+
+A template is the layout of a wt workspace window, shared by every multiplexer
+backend (tmux and Rex). Each <name>.conf here is a shipped template:
+
+  bare      the agent alone, in one full-window pane (default)
+  extended  the agent on the left; lazygit above a shell on the right
+
+Pick one with `wt new|here --template NAME` (-t NAME), or WT_TEMPLATE=NAME.
+A value containing '/' is a path to a template file. Templates in
+${XDG_CONFIG_HOME:-~/.config}/wt/templates/<name>.conf add new names or
+replace a shipped one. A template applies when a window is created; for a
+wt task, the template it was created with is recorded and reused.
+
+Shape: one MAIN pane on the left, full height, plus a column on the right
+holding zero or more SIDE panes stacked top to bottom (in file order).
+
+One pane per line:
+
+  <main|side> <title> <size> [focus] -- <command>
+
+  title    pane label: letters, digits, '.', '_' or '-' (no spaces), or
+           {agent} for the agent's name (e.g. cc-docker, codex)
+  size     main: its width as a percent of the window (1-100; 100 only
+           without side panes -- with none, main fills the window anyway)
+           side: a relative height weight (1 1 = halves, 2 1 = 2/3 + 1/3)
+  focus    optional, on at most one line: the pane focused after creation
+           (default: the main pane)
+  command  typed into the pane's interactive shell, so the pane stays a
+           shell in the directory after the program exits. Leave it empty
+           (a bare trailing "--") for a plain shell. Placeholders:
+             {agent}     the agent's command (see bin/wt-agents.conf),
+                         inserted as a command, not quoted
+             {name}      the window name: the branch, or <branch>~N for
+                         extra `wt here --new` windows
+             {branch}    the branch
+             {worktree}  the directory the window opens in
+             {dotdir}    the dotfiles repo
+           Every placeholder but {agent} becomes a shell-quoted value.
+
+The first word of each command (after {agent} is expanded) must be installed
+for wt to create the window; it is checked up front. Blank lines and lines
+starting with # are ignored.

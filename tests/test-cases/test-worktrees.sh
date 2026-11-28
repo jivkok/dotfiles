@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # REQUIRES: git tmux
-# COVERS: bin/worktrees.sh sh/setenv.sh
+# COVERS: bin/worktrees.sh bin/wt-templates/bare.conf bin/wt-templates/extended.conf bin/wt-agents.conf sh/setenv.sh
 # Tests for bin/worktrees.sh: the git worktree + tmux task helper.
 #
 # Isolation: a dedicated tmux server (TMUX_TMPDIR, with TMUX/TMUX_PANE
 # unset -- see below), a temporary WORKTREES_DIR, and temporary git repos --
 # nothing here touches the real $HOME/worktrees, real repos, or the
-# developer's running tmux sessions. `claude`, `ranger`, and `lazygit` are
-# stubbed on PATH so `new` can be exercised (real tmux panes, real git)
-# without depending on -- or actually launching -- those tools.
+# developer's running tmux sessions. `claude` and `lazygit` are stubbed on
+# PATH, and WT_TEMPLATE points at a test template shaped like `extended`
+# but running the `claude` stub instead of cc-docker, so `new` can be
+# exercised (real tmux panes, real git) without depending on -- or actually
+# launching -- those tools. The default layout file itself is covered in the
+# "default layout" section, with `docker` stubbed.
 #
 # Real tmux window/pane creation is otherwise expensive and, at volume, has
 # crashed a live tmux server (tmux 3.4 segfault under a burst of rapid
@@ -52,14 +55,39 @@ isolate_home "$ROOT_TMP/home"
 
 STUB_BIN="$ROOT_TMP/stubbin"
 mkdir -p "$STUB_BIN"
-for tool in claude ranger lazygit; do
+for tool in claude lazygit docker; do
   write_stub "$STUB_BIN/$tool" "echo \"STUB:$tool \$*\""
 done
+# cc-docker (default layout's main pane) looks up the latest Claude Code
+# version with curl: answer locally instead of reaching the network.
+write_stub "$STUB_BIN/curl" "echo 9.9.9"
 export PATH="$STUB_BIN:$PATH"
 
-# PATH with everything `new` needs except `ranger` (neither the stub nor any
+# Backend auto-detection must start from "outside any multiplexer", with no
+# Rex server in reach: auto prefers a reachable Rex server over tmux, so the
+# developer's real one (or REX_SERVER) must stay invisible. REX_RUNTIME_DIR is
+# where `rex` looks for the local server; an empty temp dir has none.
+unset REX_BLOCK REX_SESSION REX_SERVER REX_CLIENT REX_CONFIG WT_MULTIPLEXER
+# Templates/agents: only the shipped ones and what tests put in their own
+# config dir -- never the developer's ~/.config/wt.
+unset WT_LAYOUT_FILE WT_AGENT
+export XDG_CONFIG_HOME="$ROOT_TMP/xdg"
+export REX_RUNTIME_DIR="$ROOT_TMP/no-rex-run" REX_HOME="$ROOT_TMP/no-rex-home"
+mkdir -p "$REX_RUNTIME_DIR" "$REX_HOME"
+
+# Test template: same shape as bin/wt-templates/extended.conf, `claude` stub in the
+# main pane.
+TEST_LAYOUT="$ROOT_TMP/layout.conf"
+cat >"$TEST_LAYOUT" <<'LAYOUT'
+main claude  67 focus -- claude --name {branch}
+side lazygit 1        -- lazygit
+side shell   1        --
+LAYOUT
+export WT_TEMPLATE="$TEST_LAYOUT"
+
+# PATH with everything `new` needs except `lazygit` (neither the stub nor any
 # real install), to test the missing-dependency path.
-NO_RANGER_PATH="$(path_without ranger "$ROOT_TMP")"
+NO_LAZYGIT_PATH="$(path_without lazygit "$ROOT_TMP")"
 
 # ── Test helpers ─────────────────────────────────────────────────────────────
 
@@ -107,7 +135,7 @@ make_task() {
 }
 
 # Computed once -- several scenarios below branch on OS (real tmux + real
-# claude/ranger/lazygit are Linux-only reliable here; see TEST_OS's uses).
+# claude/lazygit are Linux-only reliable here; see TEST_OS's uses).
 TEST_OS="$(uname -s)"
 
 # skip_unless_linux <reason> -- true (caller runs its real-tmux assertion)
@@ -145,7 +173,18 @@ wait_until() {
   return 1
 }
 
-pane_contains() { tmux capture-pane -p -t "$1" 2>/dev/null | grep -qF "$2"; }
+# wait_until_long <cmd...> -- like wait_until, for up to ~15s.
+wait_until_long() {
+  local _n
+  for _n in $(seq 1 150); do
+    "$@" && return 0
+    sleep 0.1
+  done
+  return 1
+}
+
+# -J joins wrapped lines: long commands wrap in the narrower panes.
+pane_contains() { tmux capture-pane -pJ -S - -t "$1" 2>/dev/null | grep -qF "$2"; }
 
 # wait_pane_contains <pane-target> <substring> -- polls capture-pane briefly.
 wait_pane_contains() { wait_until pane_contains "$@"; }
@@ -170,6 +209,11 @@ repo0="$(make_repo master)"
 
 wt_run "$repo0"
 assert_status "no command: fails" 1 "$WT_STATUS"
+
+wt_run "$repo0" --help
+assert_contains "--help lists 'here'" "here [--new | --close [~N]]" "$WT_OUT"
+assert_contains "--help explains 'here'" "window only: no branch or worktree" "$WT_OUT"
+assert_contains "--help documents the auto order" "Rex server reachable -> Rex" "$WT_OUT"
 
 wt_run "$repo0" bogus-command
 assert_status "unknown command: fails" 1 "$WT_STATUS"
@@ -231,7 +275,7 @@ check "new: tmux session created" tmux_session_exists "$session1"
 check "new: tmux window created" tmux_window_exists "$session1" "$branch1"
 
 pane_count="$(tmux_pane_count "$session1:$branch1")"
-assert_eq "new: window has 4 panes" "4" "$pane_count"
+assert_eq "new: window has 3 panes" "3" "$pane_count"
 
 resolved_wt1="$(cd "$wt1" && pwd -P)"
 all_cwds_match=1
@@ -258,23 +302,20 @@ pane_ids=()
 while IFS= read -r pid; do pane_ids+=("$pid"); done < <(tmux list-panes -t "$session1:$branch1" -F '#{pane_id}')
 
 titles="$(tmux list-panes -t "$session1:$branch1" -F '#{pane_title}')"
-assert_contains "new: claude pane titled" "claude" "$titles"
-assert_contains "new: ranger pane titled" "ranger" "$titles"
-assert_contains "new: lazygit pane titled" "lazygit" "$titles"
-assert_contains "new: shell pane titled" "shell" "$titles"
+assert_eq "new: panes titled claude, lazygit, shell (left, then right top to bottom)" \
+  "claude lazygit shell" "$(printf '%s' "$titles" | tr '\n' ' ')"
+assert_not_contains "new: no ranger pane" "ranger" "$titles"
 # Pane *content* depends on the stub dir winning on $PATH inside the pane's
 # own shell. On macOS that shell starts as a login shell, so /etc/zprofile's
 # path_helper (plus this repo's own darwin-only `brew shellenv` in
 # sh/path.sh) reorders PATH ahead of the stub dir and the real claude/
-# ranger/lazygit run instead -- worktrees.sh is Linux-first anyway, so this
+# lazygit run instead -- worktrees.sh is Linux-first anyway, so this
 # is skipped on macOS rather than chasing the shell-init race.
 if skip_unless_linux "pane-content checks need the stub dir to win inside the pane's own login shell"; then
   check "new: claude launched in left pane with --name <branch>" \
     wait_pane_contains "${pane_ids[0]}" "STUB:claude --name $branch1"
-  check "new: ranger launched in its pane" \
-    wait_pane_contains "${pane_ids[1]}" "STUB:ranger"
   check "new: lazygit launched in its pane" \
-    wait_pane_contains "${pane_ids[2]}" "STUB:lazygit"
+    wait_pane_contains "${pane_ids[1]}" "STUB:lazygit"
 fi
 
 # Second task in the same repo reuses the session, adds a window.
@@ -295,7 +336,7 @@ assert_contains "new: re-run reports existing worktree" "Worktree already exists
 assert_contains "new: re-run reports existing window" "already exists in session" "$WT_OUT"
 assert_eq "new: re-run keeps a single window for the task" "1" \
   "$(tmux list-windows -t "=$session1" -F '#{window_name}' | grep -cxF "$branch1")"
-assert_eq "new: re-run leaves the existing window's 4 panes alone" "4" \
+assert_eq "new: re-run leaves the existing window's 3 panes alone" "3" \
   "$(tmux_pane_count "$session1:$branch1")"
 
 # Partial state: window gone (e.g. tmux setup failed) -> re-run recreates only the window.
@@ -303,7 +344,7 @@ tmux kill-window -t "=$session1:$branch1"
 wt_run "$repo1" new "$branch1"
 assert_status "new: re-run after lost window succeeds" 0 "$WT_STATUS"
 check "new: re-run recreates the missing window" tmux_window_exists "$session1" "$branch1"
-assert_eq "new: recreated window has 4 panes" "4" "$(tmux_pane_count "$session1:$branch1")"
+assert_eq "new: recreated window has 3 panes" "3" "$(tmux_pane_count "$session1:$branch1")"
 
 # Partial state: worktree dir deleted by hand -> re-run re-adds it for the existing branch.
 rm -rf "$wt1"
@@ -362,13 +403,13 @@ check "submodule: worktree under WORKTREES_DIR/<submodule>/" test -e "$WORKTREES
 check "submodule: tmux session named after the submodule" tmux_session_exists libsub
 check_not "submodule: no 'modules' session" tmux_session_exists modules
 
-# Missing dependency (ranger): fails cleanly, no partial state.
+# Missing dependency (lazygit, named by the layout): fails cleanly, no partial state.
 repo2="$(make_repo master)"
 branch2="feature/deps"
-WT_OUT="$(cd "$repo2" && PATH="$NO_RANGER_PATH" WORKTREES_DIR="$WORKTREES_DIR" TMUX_TMPDIR="$TMUX_TMPDIR" "$WT" new "$branch2" 2>&1)"
+WT_OUT="$(cd "$repo2" && PATH="$NO_LAZYGIT_PATH" WORKTREES_DIR="$WORKTREES_DIR" TMUX_TMPDIR="$TMUX_TMPDIR" "$WT" new "$branch2" 2>&1)"
 WT_STATUS=$?
-assert_status "new: fails when a required tool (ranger) is missing" 1 "$WT_STATUS"
-assert_contains "new: missing-dependency error names the tool" "ranger" "$WT_OUT"
+assert_status "new: fails when a layout's tool (lazygit) is missing" 1 "$WT_STATUS"
+assert_contains "new: missing-dependency error names the tool" "lazygit" "$WT_OUT"
 check_not "new: no branch created when dependencies are missing" \
   git -C "$repo2" show-ref --verify --quiet "refs/heads/$branch2"
 check_not "new: no worktree created when dependencies are missing" \
@@ -424,6 +465,7 @@ assert_contains "open: missing worktree error" "No worktree" "$WT_OUT"
 wt_run "$repo3" open "$branch3"
 assert_status "open: missing tmux window fails clearly" 1 "$WT_STATUS"
 assert_contains "open: missing tmux window error" "No tmux window" "$WT_OUT"
+assert_contains "open: missing window error says how to recreate it" "Run 'new $branch3'" "$WT_OUT"
 repo5="$(make_repo master)"
 branch5="feature/openable"
 wt_run "$repo5" new "$branch5"
@@ -493,7 +535,7 @@ log_trace "--- done / ri ---"
 repo8="$(make_repo master)"
 branch8="feature/done-me"
 # A real 'new' here (for the tmux-close assertion below) launches real
-# claude/ranger/lazygit on macOS (see the "new" section's pane-content note)
+# claude/lazygit on macOS (see the "new" section's pane-content note)
 # which can race the git writes just below in the same worktree; make_task
 # sidesteps that at the cost of the tmux-close assertion on non-Linux.
 if [ "$TEST_OS" = "Linux" ]; then
@@ -666,7 +708,7 @@ assert_eq "sh/setenv.sh defines the wt alias" "alias wt='$DOTDIR/bin/worktrees.s
 # new -> list -> rebase (clean, then conflicting) -> resolve -> done -> cleanup.
 log_trace "--- end-to-end lifecycle ---"
 
-# The real claude/ranger/lazygit launched into the task window do background
+# The real claude/lazygit launched into the task window do background
 # git work of their own (e.g. a status-like scan refreshes the index), which
 # on Linux hits the inert stubs but on macOS -- where the pane's login shell
 # resolves the real tools instead, see the "new" section above -- can race
@@ -699,7 +741,7 @@ if [ "$TEST_OS" = "Linux" ]; then
   assert_status "e2e: re-running new on a locked worktree succeeds" 0 "$WT_STATUS"
   check "e2e: worktree still locked after re-running new" wt_is_locked "$e2e_repo" "$e2e_wt"
   e2e_pane_count="$(tmux_pane_count "$e2e_session:$e2e_branch")"
-  assert_eq "e2e: window has 4 panes" "4" "$e2e_pane_count"
+  assert_eq "e2e: window has 3 panes" "3" "$e2e_pane_count"
 
   wt_run "$e2e_repo" list
   assert_contains "e2e: list shows the task" "$e2e_branch" "$WT_OUT"
@@ -748,7 +790,7 @@ if [ "$TEST_OS" = "Linux" ]; then
     fail "e2e: base-branch metadata still present after cleanup"
   fi
 else
-  log_trace "real-tmux walkthrough races the real claude/ranger/lazygit it launches; skipping on $TEST_OS"
+  log_trace "real-tmux walkthrough races the real claude/lazygit it launches; skipping on $TEST_OS"
 fi
 
 # A lock placed by hand (not ours) must survive cleanup: removal fails loudly.
@@ -778,6 +820,513 @@ check "self-cleanup: script ran to completion" grep -qF "Cleaned up task '$selfb
 check_not "self-cleanup: worktree removed" test -e "$selfwt"
 check_not "self-cleanup: branch removed" git -C "$selfrepo" show-ref --verify --quiet "refs/heads/$selfbranch"
 check_not "self-cleanup: base-branch metadata removed" git -C "$selfrepo" config --get "wt.$selfbranch.base"
+
+# ── Backend selection (WT_MULTIPLEXER) ───────────────────────────────────────
+log_trace "--- backend selection ---"
+
+# The `list` header names the resolved backend, so it shows which one was
+# picked without creating any window. A fake $TMUX (no server behind it) is
+# enough: list tolerates an unreachable server.
+selrepo="$(make_repo master)"
+fake_tmux="$ROOT_TMP/no-such-tmux-socket,1,0"
+NO_REX_PATH="$(path_without rex "$ROOT_TMP")"
+
+mux_header() { printf '%s\n' "$WT_OUT" | awk '$1 == "BRANCH" { print $3 }'; }
+
+WT_OUT="$(cd "$selrepo" && TMUX="$fake_tmux" "$WT" list 2>&1)"
+assert_eq "auto inside tmux (\$TMUX set): tmux backend" "TMUX" "$(mux_header)"
+
+WT_OUT="$(cd "$selrepo" && "$WT" list 2>&1)"
+assert_eq "auto outside any multiplexer, tmux installed: tmux backend" "TMUX" "$(mux_header)"
+
+WT_OUT="$(cd "$selrepo" && TMUX="$fake_tmux" REX_BLOCK="block:test" "$WT" list 2>&1)"
+assert_eq "auto with both \$TMUX and \$REX_BLOCK: tmux (innermost) wins" "TMUX" "$(mux_header)"
+
+# Inside Rex (no $TMUX): Rex is selected. No Rex server/binary is reachable
+# here, so selection shows up as Rex's own availability error -- not as a
+# quiet switch to tmux.
+WT_OUT="$(cd "$selrepo" && PATH="$NO_REX_PATH" REX_BLOCK="block:test" "$WT" list 2>&1)"; WT_STATUS=$?
+assert_status "auto inside Rex, rex not installed: fails" 1 "$WT_STATUS"
+assert_contains "auto inside Rex: Rex backend selected" "Rex backend selected" "$WT_OUT"
+assert_not_contains "auto inside Rex: no fallback to tmux" "TMUX" "$WT_OUT"
+
+WT_OUT="$(cd "$selrepo" && TMUX="$fake_tmux" WT_MULTIPLEXER=none "$WT" list 2>&1)"
+assert_eq "explicit none overrides \$TMUX" "NONE" "$(mux_header)"
+WT_OUT="$(cd "$selrepo" && REX_BLOCK="block:test" WT_MULTIPLEXER=tmux "$WT" list 2>&1)"
+assert_eq "explicit tmux overrides \$REX_BLOCK" "TMUX" "$(mux_header)"
+
+WT_OUT="$(cd "$selrepo" && WT_MULTIPLEXER=screen "$WT" new feature/bad-mux 2>&1)"; WT_STATUS=$?
+assert_status "invalid WT_MULTIPLEXER: fails" 1 "$WT_STATUS"
+assert_contains "invalid WT_MULTIPLEXER: names the value and the choices" \
+  "Invalid WT_MULTIPLEXER 'screen' (expected auto, tmux, rex or none)" "$WT_OUT"
+check_not "invalid WT_MULTIPLEXER: no branch created" \
+  git -C "$selrepo" show-ref --verify --quiet refs/heads/feature/bad-mux
+
+WT_OUT="$(cd "$selrepo" && PATH="$NO_REX_PATH" WT_MULTIPLEXER=rex "$WT" new feature/no-rex 2>&1)"; WT_STATUS=$?
+assert_status "explicit rex, not installed: fails" 1 "$WT_STATUS"
+assert_contains "explicit rex, not installed: clear error" "'rex' is not installed" "$WT_OUT"
+check_not "explicit rex, not installed: no branch created" \
+  git -C "$selrepo" show-ref --verify --quiet refs/heads/feature/no-rex
+check_not "explicit rex, not installed: no tmux window as a substitute" \
+  tmux_window_exists "$(repo_name "$selrepo")" feature/no-rex
+
+NO_TMUX_PATH="$(path_without tmux "$ROOT_TMP")"
+WT_OUT="$(cd "$selrepo" && PATH="$NO_TMUX_PATH" WT_MULTIPLEXER=tmux "$WT" list 2>&1)"; WT_STATUS=$?
+assert_status "explicit tmux, not installed: fails" 1 "$WT_STATUS"
+assert_contains "explicit tmux, not installed: clear error" "'tmux' is not installed" "$WT_OUT"
+
+# ── none backend ─────────────────────────────────────────────────────────────
+log_trace "--- none backend ---"
+
+# tmux/rex stubs that fail and leave a marker: none mode must never call them.
+NONE_BIN="$ROOT_TMP/none-bin"
+NONE_MARK="$ROOT_TMP/none-mux-called"
+mkdir -p "$NONE_BIN"
+for tool in tmux rex; do
+  write_stub "$NONE_BIN/$tool" "echo $tool >>'$NONE_MARK'; exit 99"
+done
+nonerepo="$(make_repo master)"
+nonebranch="feature/no-mux"
+none_run() {
+  WT_OUT="$(cd "$nonerepo" && PATH="$NONE_BIN:$PATH" TMUX="$fake_tmux" WT_MULTIPLEXER=none "$WT" "$@" 2>&1)"
+  WT_STATUS=$?
+}
+none_run new "$nonebranch"
+assert_status "none: new succeeds" 0 "$WT_STATUS"
+nonewt="$(wt_path_for "$nonerepo" "$nonebranch")"
+check "none: worktree created" test -d "$nonewt"
+assert_eq "none: base recorded" "master" "$(git -C "$nonerepo" config --get "wt.$nonebranch.base")"
+check "none: worktree locked" wt_is_locked "$nonerepo" "$nonewt"
+assert_contains "none: new prints the worktree path" "$nonewt" "$WT_OUT"
+none_run open "$nonebranch"
+assert_status "none: open succeeds" 0 "$WT_STATUS"
+assert_eq "none: open prints only the worktree path" "$nonewt" "$WT_OUT"
+none_run list
+assert_contains "none: list shows the task with '-' state" "$nonebranch" "$WT_OUT"
+echo "work" >"$nonewt/w.txt"
+git -C "$nonewt" add w.txt
+git -C "$nonewt" commit -q -m work
+none_run "done" "$nonebranch"
+assert_status "none: done integrates" 0 "$WT_STATUS"
+none_run cleanup "$nonebranch"
+assert_status "none: cleanup succeeds" 0 "$WT_STATUS"
+check_not "none: worktree removed" test -e "$nonewt"
+check_not "none: no tmux or rex command was run" test -e "$NONE_MARK"
+
+# ── Template files (WT_TEMPLATE paths) ───────────────────────────────────────
+log_trace "--- layout file ---"
+
+# pane_titles <session:window> -- pane titles left to right / top to bottom.
+pane_titles() { tmux list-panes -t "$1" -F '#{pane_title}' | tr '\n' ' ' | sed 's/ $//'; }
+
+# Default layout file (cc-docker main pane), with `docker` stubbed so the
+# real claude-code-docker.sh started in the pane never reaches a container.
+defrepo="$(make_repo master)"
+defbranch="feature/default-layout"
+WT_OUT="$(cd "$defrepo" && env -u WT_TEMPLATE "$WT" new "$defbranch" -t extended 2>&1)"; WT_STATUS=$?
+assert_status "default layout: new succeeds" 0 "$WT_STATUS"
+deftarget="$(repo_name "$defrepo"):$defbranch"
+assert_eq "default layout: 3 panes" "3" "$(tmux_pane_count "$deftarget")"
+assert_eq "extended template: agent (cc-docker) | lazygit over shell" "cc-docker lazygit shell" "$(pane_titles "$deftarget")"
+defmain="$(tmux list-panes -t "$deftarget" -F '#{pane_id}' | head -1)"
+if skip_unless_linux "pane-content checks need the stub dir to win inside the pane's own login shell"; then
+  # cc-docker's container launch (stubbed docker) ends with the inner
+  # claude command: --name <branch> made it through cc-docker.
+  check "default layout: main pane runs cc-docker, claude gets --name <branch>" \
+    wait_until_long pane_contains "$defmain" "claude --permission-mode auto --name $defbranch"
+fi
+assert_eq "default layout: main pane focused" "$defmain" \
+  "$(tmux display-message -p -t "$deftarget" '#{pane_id}')"
+
+# A pane added in the layout file -> one more pane, nothing else to change.
+LAYOUT_PLUS="$ROOT_TMP/layout-plus.conf"
+cat >"$LAYOUT_PLUS" <<'LAYOUT'
+# comment and blank lines are ignored
+
+main claude 60 -- claude --name {branch}
+side lazygit 2 -- lazygit
+side logs 1 focus -- echo LOGS-IN {worktree}
+side shell 1 --
+LAYOUT
+plusrepo="$(make_repo master)"
+plusbranch="feature/plus"
+WT_OUT="$(cd "$plusrepo" && WT_TEMPLATE="$LAYOUT_PLUS" "$WT" new "$plusbranch" 2>&1)"; WT_STATUS=$?
+assert_status "custom layout (+1 pane): new succeeds" 0 "$WT_STATUS"
+plustarget="$(repo_name "$plusrepo"):$plusbranch"
+assert_eq "custom layout (+1 pane): 4 panes" "4" "$(tmux_pane_count "$plustarget")"
+assert_eq "custom layout (+1 pane): panes in file order" "claude lazygit logs shell" "$(pane_titles "$plustarget")"
+pluspanes=()
+while IFS= read -r pid; do pluspanes+=("$pid"); done < <(tmux list-panes -t "$plustarget" -F '#{pane_id}')
+assert_eq "custom layout: 'focus' marker focuses that pane" "${pluspanes[2]}" \
+  "$(tmux display-message -p -t "$plustarget" '#{pane_id}')"
+pluswt="$(wt_path_for "$plusrepo" "$plusbranch")"
+check "custom layout: {worktree} replaced in the pane command" \
+  wait_pane_contains "${pluspanes[2]}" "LOGS-IN $pluswt"
+plus_w="$(tmux display-message -p -t "$plustarget" '#{window_width}')"
+plus_left="$(tmux list-panes -t "$plustarget" -F '#{pane_width}' | head -1)"
+plus_pct=$((plus_left * 100 / plus_w))
+if [ "$plus_pct" -ge 50 ] && [ "$plus_pct" -le 70 ]; then
+  ok "custom layout: main pane width follows its size ($plus_pct%)"
+else
+  fail "custom layout: main pane width $plus_pct%, expected ~60%"
+fi
+
+# No side panes -> one full-width main pane.
+LAYOUT_SOLO="$ROOT_TMP/layout-solo.conf"
+printf 'main claude 67 -- claude --name {branch}\n' >"$LAYOUT_SOLO"
+solorepo="$(make_repo master)"
+WT_OUT="$(cd "$solorepo" && WT_TEMPLATE="$LAYOUT_SOLO" "$WT" new feature/solo 2>&1)"; WT_STATUS=$?
+assert_status "custom layout (no side panes): new succeeds" 0 "$WT_STATUS"
+assert_eq "custom layout (no side panes): 1 pane" "1" "$(tmux_pane_count "$(repo_name "$solorepo"):feature/solo")"
+
+# Broken layout files: clear error naming file and line, before any git change.
+badrepo="$(make_repo master)"
+bad_layout() {
+  local name="$1" expect="$2" file="$ROOT_TMP/bad-$1.conf"
+  cat >"$file"
+  WT_OUT="$(cd "$badrepo" && WT_TEMPLATE="$file" "$WT" new "feature/bad-$name" 2>&1)"; WT_STATUS=$?
+  assert_status "bad layout ($name): new fails" 1 "$WT_STATUS"
+  assert_contains "bad layout ($name): useful error" "$expect" "$WT_OUT"
+  check_not "bad layout ($name): no branch created" \
+    git -C "$badrepo" show-ref --verify --quiet "refs/heads/feature/bad-$name"
+}
+printf 'side lazygit 1 -- lazygit\n' | bad_layout nomain "no 'main' pane"
+printf 'main a 67 -- x\nmain b 50 -- y\n' | bad_layout twomain "bad-twomain.conf:2: more than one 'main'"
+printf 'main claude 67 focus -- claude\nside s 1 focus --\n' | bad_layout twofocus "more than one pane is marked 'focus'"
+printf 'main claude abc -- claude\n' | bad_layout size "bad-size.conf:1: size must be a positive integer"
+printf 'main claude 67 claude --name x\n' | bad_layout nosep "bad-nosep.conf:1: missing ' -- '"
+printf 'main claude 120 -- claude\n' | bad_layout pct "width percent"
+WT_OUT="$(cd "$badrepo" && WT_TEMPLATE="$ROOT_TMP/no-such-layout.conf" "$WT" new feature/bad-missing 2>&1)"; WT_STATUS=$?
+assert_status "missing layout file: new fails" 1 "$WT_STATUS"
+assert_contains "missing layout file: names the path" "Layout file not found: $ROOT_TMP/no-such-layout.conf" "$WT_OUT"
+check_not "missing layout file: no branch created" \
+  git -C "$badrepo" show-ref --verify --quiet refs/heads/feature/bad-missing
+
+# ── wt here (workspace window in the current checkout) ───────────────────────
+log_trace "--- wt here ---"
+
+# A layout that shows what {name} and {branch} became.
+HERE_LAYOUT="$ROOT_TMP/layout-here.conf"
+cat >"$HERE_LAYOUT" <<'LAYOUT'
+main claude 67 focus -- echo NAME={name} BRANCH={branch}
+side lazygit 1 -- lazygit
+side shell 1 --
+LAYOUT
+hererepo="$(make_repo master)"
+heresess="$(repo_name "$hererepo")"
+here_run() {
+  local dir="$1"
+  shift
+  WT_OUT="$(cd "$dir" && WT_TEMPLATE="$HERE_LAYOUT" "$WT" here "$@" 2>&1)"
+  WT_STATUS=$?
+}
+git_state_of() {
+  printf '%s|%s|%s' "$(git -C "$1" branch --format='%(refname:short)' | sort | tr '\n' ' ')" \
+    "$(git -C "$1" worktree list --porcelain | grep -c '^worktree ')" \
+    "$(git -C "$1" config --get-regexp '^wt\.' 2>/dev/null | wc -l | tr -d ' ')"
+}
+here_windows() { tmux list-windows -t "=$heresess" -F '#{window_name}' 2>/dev/null | sort | tr '\n' ' ' | sed 's/ $//'; }
+
+before_git="$(git_state_of "$hererepo")"
+mkdir -p "$hererepo/sub/dir"
+here_run "$hererepo/sub/dir"
+assert_status "here: succeeds (from a subdirectory)" 0 "$WT_STATUS"
+check "here: window named after the branch in the repo's session" tmux_window_exists "$heresess" master
+assert_eq "here: standard layout (3 panes)" "3" "$(tmux_pane_count "$heresess:master")"
+real_here="$(cd "$hererepo" && pwd -P)"
+here_cwds="$(tmux list-panes -t "$heresess:master" -F '#{pane_current_path}' | while IFS= read -r d; do (cd "$d" && pwd -P); done | sort -u)"
+assert_eq "here: every pane starts at the checkout's top level" "$real_here" "$here_cwds"
+assert_eq "here: no git change (branches, worktrees, wt.* config)" "$before_git" "$(git_state_of "$hererepo")"
+here_main="$(tmux list-panes -t "$heresess:master" -F '#{pane_id}' | head -1)"
+if skip_unless_linux "pane-content checks need the stub dir to win inside the pane's own login shell"; then
+  check "here: {name} and {branch} substituted" wait_pane_contains "$here_main" "NAME=master BRANCH=master"
+fi
+
+here_run "$hererepo"
+assert_status "here: re-run succeeds" 0 "$WT_STATUS"
+assert_contains "here: re-run reports the existing window" "already exists in session" "$WT_OUT"
+assert_eq "here: re-run creates nothing" "master" "$(here_windows)"
+
+here_run "$hererepo" --new
+assert_status "here --new: succeeds" 0 "$WT_STATUS"
+here_run "$hererepo" --new
+assert_eq "here --new twice: ~2 and ~3" "master master~2 master~3" "$(here_windows)"
+check "here --new: {name} is the suffixed window name" \
+  wait_until_long pane_contains "$(tmux list-panes -t "$(tmux list-windows -t "=$heresess" -F '#{window_id} #{window_name}' | awk '$2=="master~2"{print $1}')" -F '#{pane_id}' | head -1)" "NAME=master~2 BRANCH=master"
+here_run "$hererepo" --close '~2'
+assert_status "here --close ~2: succeeds" 0 "$WT_STATUS"
+assert_eq "here --close ~2: closes only that window" "master master~3" "$(here_windows)"
+here_run "$hererepo" --new
+assert_eq "here --new after closing ~2: reuses ~2" "master master~2 master~3" "$(here_windows)"
+here_run "$hererepo" --close
+assert_eq "here --close: closes the unsuffixed window only" "master~2 master~3" "$(here_windows)"
+here_run "$hererepo" --close
+assert_status "here --close with no window: exits 0" 0 "$WT_STATUS"
+assert_contains "here --close with no window: says so" "No window 'master'" "$WT_OUT"
+assert_eq "here --close with no window: ~N windows untouched (exact-name match)" "master~2 master~3" "$(here_windows)"
+assert_eq "here: still no git change" "$before_git" "$(git_state_of "$hererepo")"
+
+wt_run "$hererepo" list
+assert_contains "list: 'other windows' section" "Other windows in this repo's session" "$WT_OUT"
+assert_contains "list: lists here windows" "master~2" "$WT_OUT"
+
+here_run "$hererepo" --bogus
+assert_status "here: unknown option fails" 1 "$WT_STATUS"
+assert_contains "here: unknown option shows usage" "Usage:" "$WT_OUT"
+here_run "$hererepo" --new --close
+assert_status "here: --new with --close fails" 1 "$WT_STATUS"
+here_run "$nongit_dir"
+assert_status "here: outside a git repo fails" 1 "$WT_STATUS"
+assert_contains "here: outside a git repo: error" "Not inside a Git repository" "$WT_OUT"
+
+# Detached HEAD: <repo>@<short commit>.
+detrepo="$(make_repo master)"
+git -C "$detrepo" checkout -q --detach
+det_name="$(repo_name "$detrepo")@$(git -C "$detrepo" rev-parse --short=7 HEAD)"
+here_run "$detrepo"
+assert_status "here (detached HEAD): succeeds" 0 "$WT_STATUS"
+check "here (detached HEAD): window <repo>@<short commit>" tmux_window_exists "$(repo_name "$detrepo")" "$det_name"
+here_run "$detrepo" --close
+check_not "here --close (detached HEAD): closes it" tmux_window_exists "$(repo_name "$detrepo")" "$det_name"
+
+# Inside a wt task worktree: the task's own window, never a duplicate.
+taskrepo="$(make_repo master)"
+tasksess="$(repo_name "$taskrepo")"
+wt_run "$taskrepo" new feature/here-task
+taskwt="$(wt_path_for "$taskrepo" feature/here-task)"
+here_run "$taskwt"
+assert_status "here in a task worktree: succeeds" 0 "$WT_STATUS"
+assert_contains "here in a task worktree: acts on the task window" "already exists in session" "$WT_OUT"
+assert_eq "here in a task worktree: no duplicate window" "1" \
+  "$(tmux list-windows -t "=$tasksess" -F '#{window_name}' | grep -cxF feature/here-task)"
+tmux kill-window -t "$(tmux list-windows -t "=$tasksess" -F '#{window_id} #{window_name}' | awk '$2=="feature/here-task"{print $1}')"
+here_run "$taskwt"
+assert_status "here in a task worktree, window gone: succeeds" 0 "$WT_STATUS"
+check "here in a task worktree, window gone: recreates the task window" tmux_window_exists "$tasksess" feature/here-task
+wt_run "$taskrepo" list
+assert_not_contains "list: task window not listed as an 'other' window" "Other windows" "$WT_OUT"
+
+here_run "$taskwt" --new
+assert_status "here --new in a task worktree: succeeds" 0 "$WT_STATUS"
+check "here --new in a task worktree: <task branch>~2" tmux_window_exists "$tasksess" "feature/here-task~2"
+here_run "$taskwt" --close '~2'
+check_not "here --close ~2 in a task worktree: closes it" tmux_window_exists "$tasksess" "feature/here-task~2"
+check "here --close ~2 in a task worktree: task window kept" tmux_window_exists "$tasksess" feature/here-task
+
+# A linked worktree wt doesn't manage: a plain checkout.
+git -C "$hererepo" worktree add -q -b manual "$ROOT_TMP/manual-wt" master
+here_run "$ROOT_TMP/manual-wt"
+assert_status "here in an unmanaged worktree: succeeds" 0 "$WT_STATUS"
+check "here in an unmanaged worktree: window for its branch in the repo's session" tmux_window_exists "$heresess" manual
+manual_cwd="$(tmux list-panes -t "$heresess:manual" -F '#{pane_current_path}' | head -1)"
+assert_eq "here in an unmanaged worktree: panes start in that worktree" \
+  "$(cd "$ROOT_TMP/manual-wt" && pwd -P)" "$(cd "$manual_cwd" && pwd -P)"
+
+# Submodule: session named after the submodule; window after its branch (or
+# libsub@<short commit> when the submodule is checked out detached).
+sub_name="$(git -C "$repo_super/libsub" rev-parse --abbrev-ref HEAD)"
+[ "$sub_name" != "HEAD" ] || sub_name="libsub@$(git -C "$repo_super/libsub" rev-parse --short=7 HEAD)"
+here_run "$repo_super/libsub"
+assert_status "here in a submodule: succeeds" 0 "$WT_STATUS"
+check "here in a submodule: window in the submodule's session" tmux_window_exists libsub "$sub_name"
+
+# Missing layout program: like `new`, nothing created.
+misrepo="$(make_repo master)"
+WT_OUT="$(cd "$misrepo" && PATH="$NO_LAZYGIT_PATH" WT_TEMPLATE="$HERE_LAYOUT" "$WT" here 2>&1)"; WT_STATUS=$?
+assert_status "here: missing layout program fails" 1 "$WT_STATUS"
+assert_contains "here: missing layout program named" "lazygit" "$WT_OUT"
+check_not "here: missing layout program: no window" tmux_session_exists "$(repo_name "$misrepo")"
+
+# --close run from inside the window it closes: deferred to exit.
+here_run "$hererepo"
+selfhere_log="$ROOT_TMP/self-here.log"
+selfhere_pane="$(tmux list-panes -t "$heresess:master" -F '#{pane_id}' | tail -n1)"
+tmux send-keys -t "$selfhere_pane" "cd '$hererepo' && '$WT' here --close >'$selfhere_log' 2>&1" Enter
+here_master_gone() { ! tmux_window_exists "$heresess" master; }
+check "here --close from inside: window closed" wait_until here_master_gone
+check "here --close from inside: deferred to exit" grep -qF "Closing tmux window 'master' in session '$heresess' on exit" "$selfhere_log"
+
+# none mode: path only, nothing touched.
+WT_OUT="$(cd "$hererepo/sub" && PATH="$NONE_BIN:$PATH" WT_MULTIPLEXER=none "$WT" here 2>&1)"; WT_STATUS=$?
+assert_status "here (none): succeeds" 0 "$WT_STATUS"
+assert_eq "here (none): prints the checkout path" "$real_here" "$WT_OUT"
+WT_OUT="$(cd "$hererepo" && PATH="$NONE_BIN:$PATH" WT_MULTIPLEXER=none "$WT" here --new 2>&1)"
+assert_eq "here --new (none): prints the checkout path" "$real_here" "$WT_OUT"
+WT_OUT="$(cd "$hererepo" && PATH="$NONE_BIN:$PATH" WT_MULTIPLEXER=none "$WT" here --close 2>&1)"; WT_STATUS=$?
+assert_status "here --close (none): no-op" 0 "$WT_STATUS"
+check_not "here (none): no tmux or rex command was run" test -e "$NONE_MARK"
+
+# ── Options, templates and agents ────────────────────────────────────────────
+log_trace "--- options, templates, agents ---"
+
+# Agent stubs: what the shipped agents run (cc-docker via the docker/curl
+# stubs above).
+write_stub "$STUB_BIN/codex" "echo \"STUB:codex \$*\""
+ta_repo="$(make_repo master)"
+ta_sess="$(repo_name "$ta_repo")"
+ta_run() { WT_OUT="$(cd "$ta_repo" && env -u WT_TEMPLATE "$WT" "$@" 2>&1)"; WT_STATUS=$?; }
+ta_titles() { tmux list-panes -t "$(tmux list-windows -t "=$ta_sess" -F '#{window_id} #{window_name}' | awk -v w="$1" '$2==w{print $1}')" -F '#{pane_title}' | tr '\n' ' ' | sed 's/ $//'; }
+ta_main() { tmux list-panes -t "$(tmux list-windows -t "=$ta_sess" -F '#{window_id} #{window_name}' | awk -v w="$1" '$2==w{print $1}')" -F '#{pane_id}' | head -1; }
+
+# Default: bare template, cc-docker agent, recorded.
+ta_run new feature/ta-default
+assert_status "default template: new succeeds" 0 "$WT_STATUS"
+assert_eq "default template is bare: one pane, titled after the agent" "cc-docker" "$(ta_titles feature/ta-default)"
+if skip_unless_linux "pane-content checks need the stub dir to win inside the pane's own login shell"; then
+  check "default agent cc-docker runs in the bare pane" \
+    wait_until_long pane_contains "$(ta_main feature/ta-default)" "claude --permission-mode auto --name feature/ta-default"
+fi
+assert_eq "new records the template" "bare" "$(git -C "$ta_repo" config --get wt.feature/ta-default.template)"
+assert_eq "new records the agent" "cc-docker" "$(git -C "$ta_repo" config --get wt.feature/ta-default.agent)"
+
+# Options anywhere after the command; = forms; short forms.
+ta_run new -t extended --agent=claude feature/ta-ext
+assert_status "options before the branch: succeeds" 0 "$WT_STATUS"
+assert_eq "-t extended: agent | lazygit over shell" "claude lazygit shell" "$(ta_titles feature/ta-ext)"
+if skip_unless_linux "pane-content checks need the stub dir to win inside the pane's own login shell"; then
+  check "--agent claude: runs claude --name <branch>" wait_pane_contains "$(ta_main feature/ta-ext)" "STUB:claude --name feature/ta-ext"
+fi
+ta_run new feature/ta-codex --template=bare -a codex
+assert_status "options after the branch: succeeds" 0 "$WT_STATUS"
+assert_eq "-a codex: titled codex" "codex" "$(ta_titles feature/ta-codex)"
+if skip_unless_linux "pane-content checks need the stub dir to win inside the pane's own login shell"; then
+  check "-a codex: runs codex" wait_pane_contains "$(ta_main feature/ta-codex)" "STUB:codex"
+fi
+ta_run list
+assert_contains "list: TEMPLATE and AGENT columns" "TEMPLATE   AGENT" "$WT_OUT"
+assert_contains "list: shows a task's template and agent" "extended   claude" "$WT_OUT"
+
+# Recorded values are reused when the window is recreated.
+tmux kill-window -t "$(tmux list-windows -t "=$ta_sess" -F '#{window_id} #{window_name}' | awk '$2=="feature/ta-ext"{print $1}')"
+ta_run new feature/ta-ext
+assert_status "recreate: new succeeds" 0 "$WT_STATUS"
+assert_eq "recreate: recorded template and agent reused" "claude lazygit shell" "$(ta_titles feature/ta-ext)"
+tmux kill-window -t "$(tmux list-windows -t "=$ta_sess" -F '#{window_id} #{window_name}' | awk '$2=="feature/ta-ext"{print $1}')"
+WT_OUT="$(cd "$(wt_path_for "$ta_repo" feature/ta-ext)" && env -u WT_TEMPLATE "$WT" here 2>&1)"
+assert_eq "recreate via here in the task worktree: recorded values reused" "claude lazygit shell" "$(ta_titles feature/ta-ext)"
+WT_OUT="$(cd "$(wt_path_for "$ta_repo" feature/ta-ext)" && env -u WT_TEMPLATE "$WT" here --new -t bare 2>&1)"
+assert_eq "here --new -t bare in a task worktree: that window is bare" "claude" "$(ta_titles feature/ta-ext~2)"
+assert_eq "here --new in a task worktree: record unchanged" "extended" "$(git -C "$ta_repo" config --get wt.feature/ta-ext.template)"
+
+# A flag overrides the record and updates it; an env var does too.
+tmux kill-window -t "$(tmux list-windows -t "=$ta_sess" -F '#{window_id} #{window_name}' | awk '$2=="feature/ta-ext"{print $1}')"
+ta_run new feature/ta-ext -t bare
+assert_eq "flag overrides the record" "claude" "$(ta_titles feature/ta-ext)"
+assert_eq "flag override is recorded" "bare" "$(git -C "$ta_repo" config --get wt.feature/ta-ext.template)"
+WT_OUT="$(cd "$ta_repo" && WT_AGENT=codex "$WT" new feature/ta-ext 2>&1)"
+assert_eq "WT_AGENT override is recorded" "codex" "$(git -C "$ta_repo" config --get wt.feature/ta-ext.agent)"
+
+# --template on an existing window: notice, window unchanged.
+ta_run new feature/ta-ext -t extended
+assert_contains "existing window + --template: notice" "keeps the layout and agent it was created with" "$WT_OUT"
+assert_eq "existing window + --template: unchanged" "claude" "$(ta_titles feature/ta-ext)"
+
+# cleanup removes the record.
+ta_run cleanup feature/ta-codex --force
+check_not "cleanup removes the recorded template" git -C "$ta_repo" config --get wt.feature/ta-codex.template
+check_not "cleanup removes the recorded agent" git -C "$ta_repo" config --get wt.feature/ta-codex.agent
+
+# A task without a record (created before templates): '-' in list, defaults used.
+make_task "$ta_repo" feature/ta-legacy
+ta_run list
+assert_contains "list: no record shows '-'" "$(printf '%-24s' feature/ta-legacy)" "$WT_OUT"
+if printf '%s\n' "$WT_OUT" | grep -E '^feature/ta-legacy .* -[[:space:]]+-$' >/dev/null; then
+  ok "list: '-' for template and agent of a task without a record"
+else
+  fail "list: expected '-' '-' for feature/ta-legacy. Output: $WT_OUT"
+fi
+
+# User templates and agents (XDG_CONFIG_HOME/wt).
+mkdir -p "$XDG_CONFIG_HOME/wt/templates"
+cat >"$XDG_CONFIG_HOME/wt/templates/duo.conf" <<'LAYOUT'
+main {agent} 50 -- {agent}
+side notes 1 -- echo NOTES
+LAYOUT
+cat >"$XDG_CONFIG_HOME/wt/templates/bare.conf" <<'LAYOUT'
+main mybare 100 -- {agent}
+LAYOUT
+printf 'mine -- echo MY-AGENT {name}\nclaude -- echo OVERRIDDEN-CLAUDE\n' >"$XDG_CONFIG_HOME/wt/agents.conf"
+ta_run new feature/ta-user -t duo -a mine
+assert_status "user template + user agent: succeeds" 0 "$WT_STATUS"
+assert_eq "user template adds a new name" "mine notes" "$(ta_titles feature/ta-user)"
+check "user agent runs with {name}" wait_pane_contains "$(ta_main feature/ta-user)" "MY-AGENT feature/ta-user"
+ta_run new feature/ta-user2
+assert_eq "user template overrides a shipped one (bare)" "mybare" "$(ta_titles feature/ta-user2)"
+ta_run new feature/ta-user3 -a claude
+check "user agent file overrides a shipped agent" wait_pane_contains "$(ta_main feature/ta-user3)" "OVERRIDDEN-CLAUDE"
+rm -rf "$XDG_CONFIG_HOME/wt"
+
+# Errors, all before any git change.
+ta_bad() {
+  local label="$1" expect="$2" br="$3"
+  shift 3
+  ta_run "$@"
+  assert_status "$label: fails" 1 "$WT_STATUS"
+  assert_contains "$label: message" "$expect" "$WT_OUT"
+  if [ -n "$br" ]; then
+    check_not "$label: no branch created" git -C "$ta_repo" show-ref --verify --quiet "refs/heads/$br"
+  fi
+}
+ta_bad "unknown template" "Unknown template 'nope' (--template). Available: bare extended" feature/ta-e1 new feature/ta-e1 -t nope
+ta_bad "unknown agent" "Unknown agent 'nope' (--agent). Available: cc-docker claude codex" feature/ta-e2 new feature/ta-e2 -a nope
+ta_bad "missing option value" "Option '--template' needs a value" feature/ta-e3 new feature/ta-e3 --template
+ta_bad "option not valid for open" "Option '--template' is not valid for 'open'" "" open feature/ta-ext --template bare
+ta_bad "option not valid for rebase" "Option '--rex' is not valid for 'rebase'" "" rebase feature/ta-ext --rex
+ta_bad "conflicting multiplexer flags" "Conflicting multiplexer options" feature/ta-e4 new feature/ta-e4 --tmux --rex
+ta_bad "invalid --mux value" "Invalid multiplexer 'screen' for --mux" feature/ta-e5 new feature/ta-e5 --mux screen
+WT_OUT="$(cd "$ta_repo" && PATH="$(path_without codex "$ROOT_TMP")" env -u WT_TEMPLATE "$WT" new feature/ta-e6 -a codex 2>&1)"; WT_STATUS=$?
+assert_status "missing agent program: fails" 1 "$WT_STATUS"
+assert_contains "missing agent program: named" "codex" "$WT_OUT"
+check_not "missing agent program: no branch created" git -C "$ta_repo" show-ref --verify --quiet refs/heads/feature/ta-e6
+git -C "$ta_repo" config wt.feature/ta-ext.template gone-template
+tmux kill-window -t "$(tmux list-windows -t "=$ta_sess" -F '#{window_id} #{window_name}' | awk '$2=="feature/ta-ext"{print $1}')"
+ta_run new feature/ta-ext
+assert_status "recorded template that no longer exists: fails" 1 "$WT_STATUS"
+assert_contains "recorded template that no longer exists: names it and the override" \
+  "Unknown template 'gone-template' (recorded for this task (override with --template))" "$WT_OUT"
+
+# Multiplexer flags override WT_MULTIPLEXER; the same flag twice is fine.
+WT_OUT="$(cd "$ta_repo" && WT_MULTIPLEXER=tmux "$WT" list --none --none 2>&1)"
+assert_eq "--none overrides WT_MULTIPLEXER=tmux" "NONE" "$(mux_header)"
+WT_OUT="$(cd "$ta_repo" && WT_MULTIPLEXER=none "$WT" list --tmux 2>&1)"
+assert_eq "--tmux overrides WT_MULTIPLEXER=none" "TMUX" "$(mux_header)"
+WT_OUT="$(cd "$ta_repo" && PATH="$NO_REX_PATH" "$WT" new feature/ta-e7 --rex 2>&1)"; WT_STATUS=$?
+assert_status "--rex unavailable: fails" 1 "$WT_STATUS"
+assert_contains "--rex unavailable: names the flag" "Rex backend selected (--mux rex)" "$WT_OUT"
+check_not "--rex unavailable: no branch created" git -C "$ta_repo" show-ref --verify --quiet refs/heads/feature/ta-e7
+ta_run cleanup feature/ta-user --force --tmux
+assert_status "option after --force: cleanup succeeds" 0 "$WT_STATUS"
+
+# More option and definition edge cases.
+WT_OUT="$(cd "$ta_repo" && "$WT" --help 2>&1)"
+assert_contains "--help: template option" "-t, --template NAME|PATH" "$WT_OUT"
+assert_contains "--help: agent option" "-a, --agent NAME" "$WT_OUT"
+assert_contains "--help: multiplexer options" "--tmux | --rex | --none, --mux NAME" "$WT_OUT"
+ta_bad "-- ends options (-x taken as the branch, then rejected)" "Not a valid Git branch name: -x" "" new -- -x
+ta_run list --mux auto
+assert_status "--mux auto accepted" 0 "$WT_STATUS"
+mkdir -p "$XDG_CONFIG_HOME/wt/templates"
+ta_bad "empty user template dir: only shipped templates listed" "Available: bare extended." feature/ta-e8 new feature/ta-e8 -t nope
+printf 'broken line without separator\n' >"$XDG_CONFIG_HOME/wt/agents.conf"
+ta_bad "agents.conf line without ' -- '" "agents.conf:1: expected '<name> -- <command>'" feature/ta-e9 new feature/ta-e9
+printf 'loop -- {agent} again\n' >"$XDG_CONFIG_HOME/wt/agents.conf"
+ta_bad "agent command using {agent}" "agents.conf:1: an agent command can't use {agent}" feature/ta-e10 new feature/ta-e10
+rm -rf "$XDG_CONFIG_HOME/wt"
+# WT_TEMPLATE beats the record, and is recorded.
+WT_OUT="$(cd "$ta_repo" && WT_TEMPLATE=extended "$WT" new feature/ta-default 2>&1)"
+assert_eq "WT_TEMPLATE overrides the record and is recorded" "extended" "$(git -C "$ta_repo" config --get wt.feature/ta-default.template)"
+# A recorded agent that no longer exists.
+git -C "$ta_repo" config wt.feature/ta-default.agent gone-agent
+ta_run new feature/ta-default
+assert_status "recorded agent that no longer exists: fails" 1 "$WT_STATUS"
+assert_contains "recorded agent that no longer exists: names it and the override" \
+  "Unknown agent 'gone-agent' (recorded for this task (override with --agent))" "$WT_OUT"
+
+# WT_LAYOUT_FILE still works, with a deprecation notice.
+WT_OUT="$(cd "$ta_repo" && env -u WT_TEMPLATE WT_LAYOUT_FILE="$TEST_LAYOUT" "$WT" new feature/ta-compat 2>&1)"; WT_STATUS=$?
+assert_status "WT_LAYOUT_FILE compatibility: succeeds" 0 "$WT_STATUS"
+assert_contains "WT_LAYOUT_FILE compatibility: deprecation notice" "WT_LAYOUT_FILE is deprecated" "$WT_OUT"
+assert_eq "WT_LAYOUT_FILE compatibility: that file's layout" "claude lazygit shell" "$(ta_titles feature/ta-compat)"
 
 # ── Summary ──────────────────────────────────────────────────────────────────
 finish_test

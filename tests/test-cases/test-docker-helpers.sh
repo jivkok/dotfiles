@@ -307,6 +307,34 @@ run_capture launch --resume -x
 assert_eq "--resume value looking like a flag: exit code" "1" "$rc"
 assert_contains "--resume value looking like a flag: error" "looks like a flag" "$out"
 
+log_trace "--- claude-code-docker.sh: --name ---"
+rm -f "$run_log"
+launch --name feature/x >/dev/null
+check "--name forwarded to claude" has_arg_pair --name feature/x
+rm -f "$run_log"
+launch --name=feature/y -r abc >/dev/null
+check "--name=value form forwarded" has_arg_pair --name feature/y
+check "--name combines with --resume" has_arg_pair --resume abc
+rm -f "$run_log"
+launch >/dev/null
+check_not "no --name unless given" has_arg_pair --name feature/x
+run_capture launch --name
+assert_eq "--name with no value: exit code" "1" "$rc"
+assert_contains "--name with no value: error" "--name needs a NAME" "$out"
+
+log_trace "--- claude-code-docker.sh: TERM / COLORTERM ---"
+# Rex terminals: TERM=xterm-rex has no terminfo in the image; map it.
+rm -f "$run_log"
+TERM=xterm-rex COLORTERM=truecolor launch >/dev/null
+check "Rex TERM mapped to xterm-256color" has_arg_pair -e TERM=xterm-256color
+check "COLORTERM forwarded" has_arg_pair -e COLORTERM=truecolor
+rm -f "$run_log"
+TERM=tmux-256color launch >/dev/null
+check "other TERM values passed through" has_arg_pair -e TERM=tmux-256color
+rm -f "$run_log"
+(unset COLORTERM; launch >/dev/null)
+check_not "COLORTERM not invented when unset" grep -q '^COLORTERM=' "$run_log"
+
 log_trace "--- claude-code-docker.sh: docker: true ---"
 printf 'docker: true\n' > "${work}/.aiproj"
 rm -f "$run_log" "$dockerfile_log"

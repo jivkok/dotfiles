@@ -21,6 +21,7 @@ After any code change:
 - `docs/testing.md` — testing approach, workflow, environments, and scripts reference
 - `docs/coding-conventions.md` — coding conventions (detail files in `docs/coding-conventions/`)
 - `docs/mcp-servers.md` — MCP servers configured for AI agents
+- `docs/worktrees.md` — `wt` worktree tasks, tmux/Rex backends (`WT_MULTIPLEXER`), task window layout
 
 ## Task Pipeline
 

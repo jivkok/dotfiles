@@ -9,6 +9,7 @@
 | Git config/identity | ✓ | ✓ | ✓ | ✗ | ✓ |
 | Vim + plugins | ✓ | ✓ | ✓ | ✗ | — |
 | Tmux + plugins | ✓ | ✓ | ✓ | config only (no plugins) | — |
+| Rex config (`wt` Lua; Rex itself installed manually) | ✓ if installed | ✓ if installed | ✓ if installed | ✗ | — |
 | FZF | ✓ | ✓ | ✓ | ✗ | — |
 | Python tools | ✓ | ✓ | ✓ | ✗ | — |
 | Node.js | ✓ | ✓ | ✓ | ✗ | ✓ |

@@ -56,6 +56,7 @@ log_trace "OS: ${os_description}"
 "${dotdir}/vim/configure_vim.sh"
 "${dotdir}/zsh/configure_zsh.sh"
 "${dotdir}/tmux/configure_tmux.sh"
+"${dotdir}/rex/configure_rex.sh"
 "${dotdir}/fzf/configure_fzf.sh"
 
 log_info "Configuring system done."
