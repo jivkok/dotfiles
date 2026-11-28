@@ -284,7 +284,8 @@ find_worktree_for_branch() {
 }
 
 # Task worktrees live outside the repo, so a container or VM that sees only
-# the repo (e.g. claude-code-docker.sh without `worktrees: true`) finds their
+# the repo (e.g. claude-code-docker.sh in the main repo without `worktrees:
+# true`) finds their
 # directories missing and `git worktree prune` would drop their metadata. A
 # lock makes prune/gc skip them; `new` locks, `cleanup` unlocks first.
 #

@@ -374,10 +374,31 @@ check_not "worktrees: git common dir is not an --add-dir" has_arg_pair --add-dir
 check_not "worktrees: linked worktree does not mount the main working tree" grep -qxF "${wt_main}:${wt_main}" "$run_log"
 check_not "worktrees: linked worktree does not mount the worktrees dir" grep -qxF "${wt_dir}:${wt_dir}" "$run_log"
 
-# Without the key, nothing extra is mounted.
-rm -f "${wt_main}/.aiproj" "$run_log"
+# Without the key (auto): the main repo gets nothing extra...
+rm -f "${wt_main}/.aiproj" "${wt_task}/.aiproj" "$run_log"
 LAUNCH_DIR="$wt_main" launch >/dev/null
-check_not "worktrees: off by default" grep -qxF "${wt_dir}:${wt_dir}" "$run_log"
+check_not "worktrees auto: main repo does not mount its worktrees dir" grep -qxF "${wt_dir}:${wt_dir}" "$run_log"
+
+# ...but a linked worktree gets its git common dir, so git works.
+rm -f "$run_log"
+LAUNCH_DIR="$wt_task" launch >/dev/null
+check "worktrees auto: linked worktree mounts the git common dir" has_arg_pair -v "${wt_common}:${wt_common}"
+check_not "worktrees auto: git common dir is not an --add-dir" has_arg_pair --add-dir "$wt_common"
+
+# A linked-worktree subdirectory in auto mode warns instead of refusing.
+mkdir -p "${wt_task}/sub"
+rm -f "$run_log"
+LAUNCH_DIR="${wt_task}/sub" run_capture launch
+assert_eq "worktrees auto: subdirectory launch: exit code" "0" "$rc"
+assert_contains "worktrees auto: subdirectory launch: warning" "not launched from the worktree root" "$out"
+rm -rf "${wt_task}/sub"
+
+# worktrees: false turns auto off.
+printf 'worktrees: false\n' > "${wt_task}/.aiproj"
+rm -f "$run_log"
+LAUNCH_DIR="$wt_task" launch >/dev/null
+check_not "worktrees: false disables the linked-worktree mount" grep -qxF "${wt_common}:${wt_common}" "$run_log"
+rm -f "${wt_task}/.aiproj"
 
 # .aiproj.local can switch a key off again: `false` is a value, not "absent" -
 # with yq and with the fallback parser alike.
@@ -416,7 +437,12 @@ check_not "worktrees: missing worktrees dir is not mounted" grep -qF "/worktrees
 check "worktrees: run still launches" grep -qxF claude "$run_log"
 rm -f "${wt_main}/.aiproj"
 
-# Outside a git repo: warns and ignores.
+# Outside a git repo, auto mode is silent.
+rm -f "$run_log"
+run_capture launch
+assert_not_contains "worktrees auto: outside a git repo: no warning" "not a git repository" "$out"
+
+# Outside a git repo with explicit true: warns and ignores.
 printf 'worktrees: true\n' > "${work}/.aiproj"
 rm -f "$run_log"
 run_capture launch

@@ -190,6 +190,10 @@ IFS=$'\n\t'
 #                         # cwd is mounted, so a subdirectory would leave
 #                         # .git out); a subdirectory is an error. No-op
 #                         # outside a git repo.
+#                         # Unset (default) = auto: the LINKED-worktree mount
+#                         # only (without it git is unusable there), and a
+#                         # subdirectory launch just warns. The main-repo
+#                         # mount stays opt-in (true); `false` disables both.
 #
 #   skills: true         # Default true. Makes the HOST's ~/.claude/skills
 #                         # available inside the container (otherwise its
@@ -526,7 +530,7 @@ CFG_VOLUMES=()
 CFG_INSTALL=()
 CFG_ENV=()
 CFG_DOCKER=false
-CFG_WORKTREES=false
+CFG_WORKTREES= # true | false | empty (auto, see the header comment)
 CFG_SKILLS_MODE=true # true | false | list
 CFG_SKILLS=()
 CFG_SSH=()
@@ -1086,26 +1090,33 @@ for _vol in ${CFG_VOLUMES[@]+"${CFG_VOLUMES[@]}"}; do
   _mount_extra_dir "$_vol"
 done
 
-# worktrees: true - see the header comment. Same-path mounts, because git
-# records absolute host paths in both directions (.git file <-> .git/worktrees).
-if [ "$CFG_WORKTREES" = "true" ]; then
-  if _git_dir="$(git rev-parse --path-format=absolute --git-dir 2>/dev/null)"; then
+# worktrees: - see the header comment. Same-path mounts, because git records
+# absolute host paths in both directions (.git file <-> .git/worktrees).
+# Unset = auto: only the linked-worktree half (the git common dir), since a
+# linked worktree's git is otherwise unusable in the container.
+_wt_mode="${CFG_WORKTREES:-auto}"
+if [ "$_wt_mode" != "true" ] && [ "$_wt_mode" != "auto" ]; then
+  : # worktrees: false (or anything else): off
+elif _git_dir="$(git rev-parse --path-format=absolute --git-dir 2>/dev/null)"; then
+  _common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+  if [ "$_wt_mode" = "true" ] || [ "$_git_dir" != "$_common_dir" ]; then
     # Only the cwd is mounted, so from a subdirectory the worktree's .git
     # (dir or file) would be missing in the container and git would break.
     _toplevel="$(git rev-parse --show-toplevel 2>/dev/null || true)"
     if [ -z "$_toplevel" ] || [ ! "$_toplevel" -ef . ]; then
-      log_error "claude-code-docker.sh: worktrees: true must be launched from the worktree root${_toplevel:+ (${_toplevel})}."
-      exit 1
-    fi
-    _common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
-    if [ "$_git_dir" != "$_common_dir" ]; then
+      if [ "$_wt_mode" = "true" ]; then
+        log_error "claude-code-docker.sh: worktrees: true must be launched from the worktree root${_toplevel:+ (${_toplevel})}."
+        exit 1
+      fi
+      log_warning "claude-code-docker.sh: not launched from the worktree root${_toplevel:+ (${_toplevel})}; git won't work in the container."
+    elif [ "$_git_dir" != "$_common_dir" ]; then
       # Linked worktree: git needs the common dir, not the main working tree.
       # Infrastructure only - deliberately no --add-dir.
-      log_trace "Mounting git common dir (worktrees): ${_common_dir}"
+      log_trace "Mounting git common dir (worktrees: ${_wt_mode}): ${_common_dir}"
       docker_args+=(-v "${_common_dir}:${_common_dir}")
     else
-      # Main repo: expose the task worktrees. Named after the main working
-      # tree, as bin/worktrees.sh does.
+      # Main repo (explicit true only): expose the task worktrees. Named
+      # after the main working tree, as bin/worktrees.sh does.
       _wt_root="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
       _wt_dir="${WORKTREES_DIR:-$HOME/worktrees}/${_wt_root##*/}"
       # Not created here: without it there are no task worktrees to expose
@@ -1118,9 +1129,9 @@ if [ "$CFG_WORKTREES" = "true" ]; then
         log_trace "No task worktrees at ${_wt_dir}; not mounting it."
       fi
     fi
-  else
-    log_warning "claude-code-docker.sh: worktrees: true but ${WORKSPACE_DIR} is not a git repository; ignoring."
   fi
+elif [ "$_wt_mode" = "true" ]; then
+  log_warning "claude-code-docker.sh: worktrees: true but ${WORKSPACE_DIR} is not a git repository; ignoring."
 fi
 
 docker_args+=("$IMAGE_TAG" claude --permission-mode auto)
