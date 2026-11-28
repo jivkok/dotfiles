@@ -63,6 +63,7 @@ default 3monitors-3p-lowres resolutions:${mon-laptop};${mon-landscape};${mon-por
 ## 1monitor
 # Terminals
 layout 1monitor 'Ghostty':REPEAT            ${full}
+layout 1monitor 'Rex':REPEAT            ${full}
 layout 1monitor 'iTerm2':REPEAT             ${full}
 layout 1monitor 'Terminal':REPEAT           ${full}
 # Development
@@ -100,6 +101,7 @@ layout 1monitor 'Windows App':REPEAT        ${full}
 ## 2monitors
 # Terminals
 layout 2monitors 'Ghostty':REPEAT            ${full} ${mon-laptop}
+layout 2monitors 'Rex':REPEAT            ${middlethird} ${mon-landscape}
 layout 2monitors 'iTerm2':REPEAT             ${bottom_leftthird} ${mon-landscape}
 layout 2monitors 'Terminal':REPEAT           ${full} ${mon-laptop}
 # Development
@@ -137,6 +139,7 @@ layout 2monitors 'Windows App':REPEAT        ${full} ${mon-laptop}
 ## 2monitors-external
 # Terminals
 layout 2monitors-external 'Ghostty':REPEAT            ${tophalf} ${mon-portrait-lowres}
+layout 2monitors-external 'Rex':REPEAT            ${middlethird} ${mon-landscape}
 layout 2monitors-external 'iTerm2':REPEAT             ${leftthird} ${mon-landscape}
 layout 2monitors-external 'Terminal':REPEAT           ${bottomhalf} ${mon-portrait-lowres}
 # Development
@@ -171,6 +174,7 @@ layout 2monitors-external 'KeePassXC':REPEAT          ${bottomhalf} ${mon-portra
 ## 3monitors-2p
 # Terminals
 layout 3monitors-2p 'Ghostty':REPEAT            ${tophalf} ${mon-portrait}
+layout 3monitors-2p 'Rex':REPEAT            ${righthalf} ${mon-landscape}
 layout 3monitors-2p 'iTerm2':REPEAT             ${tophalf} ${mon-portrait}
 layout 3monitors-2p 'Terminal':REPEAT           ${full} ${mon-laptop}
 # Development
@@ -208,6 +212,7 @@ layout 3monitors-2p 'Windows App':REPEAT        ${full} ${mon-laptop}
 ## 3monitors-2p-lowres
 # Terminals
 layout 3monitors-2p-lowres 'Ghostty':REPEAT            ${tophalf} ${mon-portrait-lowres}
+layout 3monitors-2p-lowres 'Rex':REPEAT            ${righthalf} ${mon-landscape}
 layout 3monitors-2p-lowres 'iTerm2':REPEAT             ${tophalf} ${mon-portrait-lowres}
 layout 3monitors-2p-lowres 'Terminal':REPEAT           ${full} ${mon-laptop}
 # Development
@@ -245,6 +250,7 @@ layout 3monitors-2p-lowres 'Windows App':REPEAT        ${full} ${mon-laptop}
 ## 3monitors-3p
 # Terminals
 layout 3monitors-3p 'Ghostty':REPEAT            ${tophalf} ${mon-portrait}
+layout 3monitors-3p 'Rex':REPEAT            ${middlethird} ${mon-landscape}
 layout 3monitors-3p 'iTerm2':REPEAT             ${leftthird} ${mon-landscape}
 layout 3monitors-3p 'Terminal':REPEAT           ${full} ${mon-laptop}
 # Development
@@ -282,6 +288,7 @@ layout 3monitors-3p 'Windows App':REPEAT        ${full} ${mon-laptop}
 ## 3monitors-3p-lowres
 # Terminals
 layout 3monitors-3p-lowres 'Ghostty':REPEAT            ${tophalf} ${mon-portrait-lowres}
+layout 3monitors-3p-lowres 'Rex':REPEAT            ${middlethird} ${mon-landscape}
 layout 3monitors-3p-lowres 'iTerm2':REPEAT             ${leftthird} ${mon-landscape}
 layout 3monitors-3p-lowres 'Terminal':REPEAT           ${full} ${mon-laptop}
 # Development
@@ -355,6 +362,7 @@ bind ]:${hyper}  throw next # move to next screen
 ## App bindings
 bind z:${hyper}     focus 'iTerm2'
 bind t:${hyper}     focus 'Ghostty'
+bind r:${hyper}     focus 'Rex'
 bind space:${hyper} focus 'VSCodium'
 bind x:${hyper}     focus 'Code'
 bind b:${hyper}     focus 'Firefox'

@@ -89,6 +89,7 @@ Apps grouped by category. Placement shown for the 3-monitor setup (`3monitors-3p
 |---|---|---|---|---|---|---|---|---|---|
 | iTerm2 | High | Authoring | IDE, browser | Bottom (output grows down) | Active | Work-production | Needs height | Landscape — left third | Primary terminal |
 | Ghostty | Medium | Authoring | IDE, browser | Bottom (output grows down) | Active | Work-production | Needs height | Portrait — top half (3-monitor); Laptop (2-monitor) | Secondary terminal |
+| Rex | Medium | Authoring | IDE, browser | Bottom (output grows down) | Active | Work-production | Needs height; third of 4K width is sufficient | Landscape — center third | Terminal multiplexer app (worktree task windows). |
 | Terminal | Low | Authoring | — | Bottom | Passive | Work-production | Needs height | Laptop (3-monitor); Portrait — bottom half (2monitors-external) | Backup terminal. Used only when primary/secondary unavailable. |
 
 ### Development
@@ -164,6 +165,7 @@ Position key:
 |---|---|---|---|---|---|---|
 | Terminals | **Ghostty** | Full | Laptop | P ½T | P ½T | P ½T |
 | Terminals | **iTerm2** | Full | L btm-⅓L | L ⅓L | P ½T | L ⅓L |
+| Terminals | **Rex** | Full | L ⅓C | L ⅓C | L ½R | L ⅓C |
 | Terminals | **Terminal** | Full | Laptop | P ½B | Laptop | Laptop |
 | Development | **VS Code** | Full | L ⅓C | L ⅓C | L ½R | L ⅓C |
 | Development | **VSCodium** | Full | L ⅓C | L ⅓C | L ½R | L ⅓C |
@@ -207,6 +209,7 @@ Only high-frequency apps earn a shortcut — low-frequency apps don't warrant th
 |---------------|---------------------------|---------------------------------------------|
 | `hyper+z`     | iTerm2                    | Last letter — convention from prior config  |
 | `hyper+t`     | Ghostty                   | **T**erminal                                |
+| `hyper+r`     | Rex                       | **R**ex                                     |
 | `hyper+space` | VSCodium                  | Quick-access IDE — spacebar for prominence  |
 | `hyper+x`     | VS Code                   | e**X**tension of the editor family          |
 | `hyper+b`     | Firefox                   | **B**rowser (personal daily driver)         |
