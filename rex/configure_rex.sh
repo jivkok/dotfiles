@@ -9,10 +9,22 @@
 # the user's own init.lua (the wt backend runs rex/wt.lua by path with
 # `rex do`, so no init.lua hook is needed).
 #
+# On macOS the app keeps `rex` inside its bundle and only puts it on PATH in
+# terminals Rex itself starts, so this also symlinks it into ~/.local/bin to
+# make it (and so `wt`) work in every terminal.
+#
+# Not run by setup.sh: run it by hand once Rex is installed.
 # Idempotent: re-running leaves an already-correct symlink alone.
 
 dotdir="$(cd "$(dirname "$0")/.." && pwd -P)"
 source "$dotdir/setup/setup_functions.sh"
+
+# macOS: expose the app-bundle binary on PATH (see header). Overridable for tests.
+rex_app_bin="${REX_APP_BIN:-$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex}"
+if $_is_osx && [ -x "$rex_app_bin" ]; then
+  make_symlink "$rex_app_bin" "$HOME/.local/bin" rex
+  case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$PATH:$HOME/.local/bin" ;; esac
+fi
 
 if ! _has rex; then
   log_info "Rex not installed; skipping Rex configuration (tmux is unaffected). Install: https://rex.sh"

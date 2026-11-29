@@ -23,6 +23,8 @@ trap 'rm -rf "$tmpdir"' EXIT
 stubs="${tmpdir}/stubs"
 mkdir -p "$stubs"
 cg_log="${tmpdir}/codegraph.log"
+# The entrypoint runs in Linux containers, where setsid exists; macOS has none.
+command -v setsid >/dev/null 2>&1 || write_stub "${stubs}/setsid" 'exec "$@"'
 # codegraph stub: logs each call; `status --json` prints $STUB_CG_STATUS;
 # `init` creates the db the way the real one does.
 write_stub "${stubs}/codegraph" "$(cat <<EOF

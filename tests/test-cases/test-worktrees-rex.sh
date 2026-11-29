@@ -65,9 +65,17 @@ LAYOUT
 export WT_TEMPLATE="$TEST_LAYOUT"
 export WT_MULTIPLEXER=rex
 
+# Block shells are zsh login shells on macOS: /etc/zprofile (path_helper) moves
+# system dirs such as /opt/homebrew/bin ahead of the stubs, and the developer's
+# own zsh config does the same, so a real `claude`/`lazygit` would win. ZDOTDIR
+# points at a config of our own that puts the stubs back in front (and also
+# silences zsh's first-run prompt).
+mkdir -p "$ROOT_TMP/zdotdir"
+# shellcheck disable=SC2016  # $PATH must expand in the block shell, not here
+printf 'export PATH=%q:"$PATH"\n' "$STUB_BIN" >"$ROOT_TMP/zdotdir/.zshrc"
 # --max-blocks keeps the server small and gives the partial-failure scenario
 # below a way to make window creation fail on demand.
-rex server run --state-dir "$ROOT_TMP/rex-state" --config "$ROOT_TMP/rex-init.lua" \
+ZDOTDIR="$ROOT_TMP/zdotdir" rex server run --state-dir "$ROOT_TMP/rex-state" --config "$ROOT_TMP/rex-init.lua" \
   --restore=false --max-blocks 64 >"$ROOT_TMP/rex-server.log" 2>&1 &
 for _ in $(seq 1 50); do
   rex --autostart=false server status >/dev/null 2>&1 && break

@@ -73,6 +73,22 @@ assert_eq "broken user init.lua: still exits 0" "0" "$STATUS"
 assert_contains "broken user init.lua: warns" "reported a problem" "$OUT"
 write_stub "$STUB_BIN/rex" "exit 0"
 
+# ── macOS: app-bundle rex symlinked into ~/.local/bin ────────────────────────
+if [ "$(uname -s)" = Darwin ]; then
+  log_trace "--- app-bundle rex (macOS) ---"
+  bundle="$ROOT_TMP/bundle"
+  mkdir -p "$bundle"
+  write_stub "$bundle/rex" "echo \"\$*\" >>'$ROOT_TMP/rex-calls'"
+  cfg2="$ROOT_TMP/xdg-bundle"
+  run_script PATH="$NO_REX_PATH" XDG_CONFIG_HOME="$cfg2" REX_APP_BIN="$bundle/rex"
+  assert_eq "bundle: exits 0" "0" "$STATUS"
+  assert_eq "bundle: ~/.local/bin/rex points at the bundle binary" "$bundle/rex" "$(readlink "$HOME/.local/bin/rex")"
+  check "bundle: wt.lua linked" test -L "$cfg2/rex/wt.lua"
+  run_script PATH="$NO_REX_PATH" XDG_CONFIG_HOME="$cfg2" REX_APP_BIN="$bundle/rex"
+  assert_eq "bundle: second run exits 0" "0" "$STATUS"
+  assert_eq "bundle: second run keeps the symlink" "$bundle/rex" "$(readlink "$HOME/.local/bin/rex")"
+fi
+
 # ── REX_CONFIG elsewhere ─────────────────────────────────────────────────────
 log_trace "--- REX_CONFIG ---"
 

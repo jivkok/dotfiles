@@ -30,7 +30,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../testlib.sh"
 
 # ── Isolation setup ──────────────────────────────────────────────────────────
 
-ROOT_TMP="$(mktemp -d)"
+ROOT_TMP="$(cd "$(mktemp -d)" && pwd -P)"  # physical path: macOS /var -> /private/var
 cleanup() {
   tmux kill-server >/dev/null 2>&1 || true
   rm -rf "$ROOT_TMP"

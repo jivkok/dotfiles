@@ -58,11 +58,18 @@ kill_server() {
 }
 
 # wait_for_shell <target>  — wait until the pane's foreground command is a shell.
+# Waits until the pane reports a shell on 5 consecutive polls: on macOS, tmux
+# can transiently report another process name (e.g. kernel_task) for a pane
+# under load, and a single good poll is then followed by a bad one inside the
+# restore script's own check.
 wait_for_shell() {
-  local i cmd
-  for ((i = 0; i < 50; i++)); do
+  local i cmd ok=0
+  for ((i = 0; i < 100; i++)); do
     cmd="$(tmux list-panes -t "$1" -F '#{pane_current_command}' | head -n1)"
-    case "$cmd" in bash | zsh | sh | fish) return 0 ;; esac
+    case "$cmd" in
+      bash | zsh | sh | fish) ok=$((ok + 1)); ((ok >= 5)) && return 0 ;;
+      *) ok=0 ;;
+    esac
     sleep 0.1
   done
   return 1

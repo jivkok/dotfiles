@@ -11,7 +11,7 @@ Two multiplexers are supported on equal terms: **tmux** and **[Rex](https://rex.
 | `rex/wt.lua` | Rex API work (`rex do`): find, list, create, focus and close windows |
 | `bin/wt-templates/` | Window templates (`bare`, `extended`) and their format (`README`), shared by both backends |
 | `bin/wt-agents.conf` | Agents a template's `{agent}` can run (`cc-docker`, `claude`, `codex`, `opencode`) |
-| `rex/configure_rex.sh` | Rex provisioning (run by `setup/setup.sh`) |
+| `rex/configure_rex.sh` | Rex configuration (run by hand; not part of `setup/setup.sh`) |
 
 ## Commands
 
@@ -181,8 +181,8 @@ In each case the window is already active in its session, so opening that sessio
 
 ## Rex installation and configuration
 
-- Rex is not installed by `setup.sh`: it is a preview release that needs an account login. Install it from <https://rex.sh> (client on the Mac, server on the VM), then rerun setup or `rex/configure_rex.sh`.
-- `rex/configure_rex.sh` runs from `setup/setup.sh`. Without `rex` it logs one line and changes nothing; tmux is unaffected. With `rex` it links `rex/wt.lua` into Rex's config directory (`dirname $REX_CONFIG`, else `${XDG_CONFIG_HOME:-~/.config}/rex`) and runs `rex config check`. It never installs, upgrades or reconfigures Rex and never edits `init.lua`: the `wt` backend runs `rex/wt.lua` by path, so no `init.lua` hook is needed. Rerunning it changes nothing.
+- Rex is not installed by `setup.sh`: it is a preview release that needs an account login. Install it from <https://rex.sh> (client on the Mac, server on the VM), then run `rex/configure_rex.sh`.
+- `rex/configure_rex.sh` is not run by `setup/setup.sh`; run it by hand. On macOS it first symlinks the app-bundle `rex` into `~/.local/bin` (the app only puts it on PATH inside Rex terminals, so `wt` would not find it elsewhere). Without `rex` it logs one line and changes nothing; tmux is unaffected. With `rex` it links `rex/wt.lua` into Rex's config directory (`dirname $REX_CONFIG`, else `${XDG_CONFIG_HOME:-~/.config}/rex`) and runs `rex config check`. It never installs, upgrades or reconfigures Rex and never edits `init.lua`: the `wt` backend runs `rex/wt.lua` by path, so no `init.lua` hook is needed. Rerunning it changes nothing.
 - Rex updates: `wt` uses the documented CLI (`rex do`, `rex server status`) and server API methods (`session.list/view/create/new_window/focus_window/focus_block/close_window`), verified with `rex 0.1.0-preview.25` (API revision 24). After an update, `tests/test-cases/test-worktrees-rex.sh` checks them against an isolated server.
 
 ## Troubleshooting

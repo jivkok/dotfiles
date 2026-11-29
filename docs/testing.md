@@ -26,7 +26,7 @@ The setup hash for each OS is computed from the combined content of its relevant
 
 | OS | Files included in hash |
 |----|------------------------|
-| OSX, DEBIAN, ARCH | `setup/*.sh` excluding `setup-remote-vm.sh` and `deploy-remote-vm.sh`, plus component configure scripts invoked by `setup.sh` (`git`, `python`, `nodejs`, `vim`, `zsh`, `tmux`, `rex`, `fzf`) |
+| OSX, DEBIAN, ARCH | `setup/*.sh` excluding `setup-remote-vm.sh` and `deploy-remote-vm.sh`, plus component configure scripts invoked by `setup.sh` (`git`, `python`, `nodejs`, `vim`, `zsh`, `tmux`, `fzf`) |
 | OSX | + `osx/configure_osx.sh` |
 | DEBIAN | + `linux/configure_packages_debian.sh` |
 | ARCH | + `linux/configure_packages_arch.sh` |
