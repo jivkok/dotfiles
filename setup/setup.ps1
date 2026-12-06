@@ -80,6 +80,35 @@ function CreateFileSymlink($file, $srcPath, $destPath) {
   cmd /c "mklink $destPath\$file $srcPath\$file"
 }
 
+function Write-PsmuxConfig($dotfiles) {
+  # psmux (the Windows tmux replacement) reads ~/.psmux.conf. It is generated, not
+  # linked: psmux does not expand $HOME, %USERPROFILE% or any other variable in
+  # `%hidden DOTFILES=...`, so the absolute path must be written literally.
+  # The repo is assumed to be at the home root (~/dotfiles): the status bar in
+  # tmux/tmux.windows.conf hardcodes %USERPROFILE%/dotfiles too.
+  # Idempotent; an existing file with different content is kept as .BACKUP.
+  $expected = Join-Path $HOME 'dotfiles'
+  if ($dotfiles.TrimEnd('\', '/') -ne $expected) {
+    Write-Warning "psmux config assumes the repo is at $expected, but it is at $dotfiles. The tmux status bar will not find its helper."
+  }
+
+  $target = Join-Path $HOME '.psmux.conf'
+  $content = @(
+    "%hidden DOTFILES=`"$($dotfiles.Replace('\', '/'))`""
+    '%hidden TMUX_PLATFORM=windows'
+    'source-file "$DOTFILES/tmux/.tmux.conf"'
+  ) -join "`n"
+  $content += "`n"
+
+  if (Test-Path $target) {
+    if ((Get-Content $target -Raw) -ceq $content) { return }
+    Copy-Item $target "$target.BACKUP" -Force
+  }
+
+  Write-Output "Writing $target"
+  [IO.File]::WriteAllText($target, $content, [Text.UTF8Encoding]::new($false))
+}
+
 function InstallFont($fontFileName) {
   $fontPath = [IO.Path]::Combine($dotfiles, 'fonts', $fontFileName)
   $ssfFonts = 0x14
@@ -129,6 +158,8 @@ try {
   InstallChocolateyPackage 'git' # Source code control
   InstallChocolateyPackage 'poshgit' # Git helpers for Powershell
   InstallChocolateyPackage 'lazygit' # Terminal UI for git
+  InstallChocolateyPackage 'psmux' # tmux replacement for Windows (reads ~/.psmux.conf)
+  InstallChocolateyPackage 'python' # Python 3 - runs bin/tmux-helper.py (tmux status bar, session save/restore)
   InstallChocolateyPackage 'kdiff3' # diff/merge. Also: git-cola, smartgit, gitkraken
   InstallChocolateyPackage 'jivkok.GitConfig' 'http://www.myget.org/F/jivkok-chocolatey'
 
@@ -178,6 +209,8 @@ try {
     [Environment]::SetEnvironmentVariable('DOTFILES', $dotfiles, 'User')
     $env:DOTFILES = $dotfiles
   }
+
+  Write-PsmuxConfig $dotfiles
 
   $dotfileswindows = Join-Path $dotfiles "windows"
   if (!(Test-Path $dotfileswindows)) {

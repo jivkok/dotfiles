@@ -40,10 +40,9 @@ append_or_merge_file "${dotdir}/bash/.bashrc" "${HOME}/.bashrc"
 set_dotfiles_root "${HOME}/.bashrc" "${dotdir}"
 log_trace "Updating bash shell profile bootstrap files done."
 
-# Home bin symlinks (minimal-relevant only: tmux-status-ip.sh)
+# Home bin (minimal-relevant only: the bat/fd symlinks below)
 log_trace "Configuring HOME bin directory ..."
 mkdir -p "${HOME}/bin"
-make_symlink "${dotdir}/bin/tmux-status-ip.sh" "${HOME}/bin"
 
 # On Debian/Ubuntu, bat is installed as batcat; create a bat symlink so it is on PATH.
 if [ ! -L "${HOME}/bin/bat" ] && [ -f "/usr/bin/batcat" ]; then

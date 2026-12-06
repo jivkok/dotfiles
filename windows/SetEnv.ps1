@@ -15,6 +15,9 @@ function b { msbuild $args }
 function x { exit }
 Set-Alias e code
 Set-Alias g git
+Set-Alias lg lazygit
+Set-Alias t psmux
+Set-Alias gup Update-GitRepos
 
 function fs {
     if (!$args) {
@@ -188,4 +191,83 @@ if (Get-Command zoxide -ErrorAction SilentlyContinue) {
 # Custom settings
 if (Test-Path "$Home\profile.ps1") {
     . "$Home\profile.ps1"
+}
+
+function Update-GitRepos {
+    [CmdletBinding()]
+    param (
+        [Parameter(Position = 0)]
+        [string]$Path = "."
+    )
+
+    $Path = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).Path
+
+    $updated = 0
+    $failed = 0
+    $pruned = 0
+
+    Write-Host "`nScanning: $Path" -ForegroundColor Cyan
+
+    foreach ($folder in (Get-ChildItem -LiteralPath $Path -Directory -Force)) {
+        $repo = $folder.FullName
+
+        if (-not (Test-Path -LiteralPath (Join-Path $repo ".git"))) {
+            continue
+        }
+
+        Write-Host "`n[REPO] $($folder.Name)" -ForegroundColor Cyan
+
+        try {
+            # Fetch all remotes and prune remote-tracking branches
+            Write-Host "  Fetching and pruning remotes..." -ForegroundColor Yellow
+            git -C $repo fetch --all --prune
+
+            if ($LASTEXITCODE -ne 0) {
+                throw "Git fetch failed."
+            }
+
+            # Pull latest changes
+            Write-Host "  Pulling latest changes..." -ForegroundColor Yellow
+            git -C $repo pull --ff-only
+
+            if ($LASTEXITCODE -ne 0) {
+                throw "Git pull failed."
+            }
+
+            # Find local branches whose upstream no longer exists
+            $branches = git -C $repo for-each-ref `
+                --format="%(refname:short)|%(upstream:track)" refs/heads
+
+            foreach ($entry in $branches) {
+                $branch, $tracking = $entry -split '\|', 2
+
+                if ($tracking -eq '[gone]') {
+                    Write-Host "  Pruning local branch: $branch" `
+                        -ForegroundColor Yellow
+
+                    git -C $repo branch -d -- $branch
+
+                    if ($LASTEXITCODE -eq 0) {
+                        $pruned++
+                    }
+                    else {
+                        Write-Host "  [WARN] Could not delete: $branch" `
+                            -ForegroundColor Magenta
+                    }
+                }
+            }
+
+            Write-Host "  [OK] Repository updated." -ForegroundColor Green
+            $updated++
+        }
+        catch {
+            Write-Host "  [FAILED] $_" -ForegroundColor Red
+            $failed++
+        }
+    }
+
+    Write-Host "`n========== Summary ==========" -ForegroundColor Cyan
+    Write-Host "Repositories updated:  $updated" -ForegroundColor Green
+    Write-Host "Repositories failed:   $failed" -ForegroundColor $(if ($failed -gt 0) { "Red" } else { "Green" })
+    Write-Host "Local branches pruned: $pruned" -ForegroundColor Green
 }

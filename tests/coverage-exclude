@@ -20,8 +20,9 @@ ai/claude-code/verify-integrations.sh       # is itself the manual functional ch
 linux/packages_shell_debian_1.sh            # generator input; inlined into linux/configure_packages_debian.sh
 
 # Out of scope: non-shell code (no shell test harness).
-bin/heic2jpg.py                             # Python helper; out of scope for the shell test suite
-vscode/*.py                                 # Python helper; out of scope for the shell test suite
+bin/heic2jpg.py                              # Python helper; out of scope for the shell test suite
+bin/tmux-helper.bat                          # Windows batch wrapper; self-delegates to tmux-helper.py (tested in test-tmux-helper.sh)
+vscode/*.py                                  # Python helper; out of scope for the shell test suite
 setup/setup.ps1                             # Windows PowerShell; out of scope
 windows/*.ps1                               # Windows PowerShell; out of scope
 

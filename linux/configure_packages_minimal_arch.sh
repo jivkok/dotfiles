@@ -34,5 +34,6 @@ install_pacman_package strace
 log_info "Installing arch-specific packages."
 
 install_pacman_package fd
+install_pacman_package python
 
 log_info "Configuring packages for Linux (Arch and derivative distros) done."

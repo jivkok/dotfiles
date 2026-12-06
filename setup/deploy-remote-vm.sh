@@ -62,7 +62,7 @@ rsync -az --delete \
   --exclude="bash/starship.toml" \
   --exclude="bash/*" \
   --include="bin/" \
-  --include="bin/tmux-status-ip.sh" \
+  --include="bin/tmux-helper.py" \
   --exclude="bin/*" \
   --include="linux/" \
   --include="linux/configure_packages_minimal_debian.sh" \

@@ -9,6 +9,7 @@
 - `misc/` — dotfiles symlinked into `$HOME` (files starting with `.`)
 - `{docker, dotnet, fzf, git, go, nodejs, python, rex, vim, tmux, zsh}/` — component-specific configuration and installers
 - `bin/worktrees.sh` (`wt`) — Git worktree tasks with tmux or Rex workspaces; window templates in `bin/wt-templates/`, agents in `bin/wt-agents.conf`, Rex backend in `bin/worktrees-rex.sh` + `rex/wt.lua` — see `docs/worktrees.md`
+- `bin/tmux-helper.py` — cross-platform (Linux/macOS/Windows psmux) tmux helper: `status-ip`, `status-cpu`, `status-docker`, `session-save`, `session-restore`. `tmux/.tmux.conf` is shared; `tmux/tmux.unix.conf` / `tmux/tmux.windows.conf` hold OS-specific clipboard settings and the `@th` option (the command that runs the helper: `python3` on unix, `python` on Windows). The fragment is chosen by `TMUX_PLATFORM` (set to `windows` to load `tmux.windows.conf`; unset or any other value loads `tmux.unix.conf`). The `#{?…}` ternary is the one `%if` form both tmux and psmux evaluate identically. The config reaches the fragments and the helper through `$DOTFILES` (defaulting to `~/dotfiles` if tmux was started without it), so neither is linked into `~/bin` or `$HOME`. On Windows, `setup/setup.ps1` generates `~/.psmux.conf` with the absolute repo path written literally (psmux does not expand variables there), `TMUX_PLATFORM=windows`, and a `source-file` of `tmux/.tmux.conf`; the repo is assumed to be at `~/dotfiles`.
 
 ## Repo location
 
@@ -55,7 +56,7 @@ per-line guards.
 
 #### Linux remote VMs — "minimal" profile
 Two scripts handle the minimal workflow:
-- `setup/setup-remote-vm.sh` — on-VM entrypoint. Runs directly on the target Linux system (Linux-only; exits with error on macOS). Installs the minimal package set, sets up bash profiles (no zsh), home symlinks, locale, and tmux config.
+- `setup/setup-remote-vm.sh` — on-VM entrypoint. Runs directly on the target Linux system (Linux-only; exits with error on macOS). Installs the minimal package set, sets up bash profiles (no zsh), home symlinks, locale, and tmux config. The tmux status/session helpers are a single Python script, `bin/tmux-helper.py` (stdlib only), so the remote VM needs `python3`.
 - `setup/deploy-remote-vm.sh <user@host>` — local orchestrator. Rsyncs the minimal-relevant dotfiles subset to the remote host, then invokes `setup-remote-vm.sh` via SSH. Supports `-p <port>` for non-default SSH ports.
 
 Minimal package scripts: `linux/configure_packages_minimal_debian.sh` and `linux/configure_packages_minimal_arch.sh` (auto-generated — see `docs/development.md`).

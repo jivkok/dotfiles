@@ -182,7 +182,7 @@ This builds a new image `FROM` the existing one, re-copies the current dotfiles,
 Every test file declares, within its first 15 lines, exactly one header listing the repo-relative paths or globs it exercises:
 
 ```bash
-# COVERS: bin/tmux-status-cpu.sh bin/tmux-status-ip.sh
+# COVERS: bin/tmux-helper.py
 ```
 
 Globs: `*` and `?` do not cross `/`; `**` matches any number of path segments (`**/*.sh` also matches top-level `*.sh`).

@@ -35,5 +35,6 @@ log_info "Installing debian-specific packages."
 
 install_apt_package fd-find
 install_apt_package locales
+install_apt_package python3
 
 log_info "Configuring packages for Linux (Debian and derivative distros) done."

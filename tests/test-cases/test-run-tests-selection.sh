@@ -66,12 +66,12 @@ assert_eq "F: exit code" "0" "$rc"
 assert_eq "F: prints No tests selected." "No tests selected." "$out"
 
 log_trace "--- Rule G: covered script ---"
-expect_selection "G: bin/tmux-status-cpu.sh" "bin/tmux-status-cpu.sh" "test-lint.sh test-tmux-status.sh"
+expect_selection "G: bin/tmux-helper.py" "bin/tmux-helper.py" "test-lint.sh test-tmux-helper.sh"
 expect_selection "G: sh/utils.sh" "sh/utils.sh" "test-lint.sh test-sh-libs.sh test-startup-bash.sh test-startup-zsh.sh"
 
 log_trace "--- Rule H: added / deleted files ---"
-expect_selection "H: added script also selects the coverage map" $'A\tbin/tmux-status-cpu.sh' \
-  "test-coverage-map.sh test-lint.sh test-tmux-status.sh"
+expect_selection "H: added script also selects the coverage map" $'A\tbin/tmux-helper.py' \
+  "test-coverage-map.sh test-lint.sh test-tmux-helper.sh"
 expect_selection "H: deleted covered script selects its tests + coverage map" $'D\tgit/git.sh' \
   "test-coverage-map.sh test-git-env.sh test-lint.sh"
 
@@ -95,7 +95,7 @@ done
 tmux_tests="$(printf '%s' "$tmux_tests" | sort | paste -s -d' ' -)"
 assert_eq "--list --filter tmux selects by REQUIRES" "$tmux_tests" "$(names "$(bash "$RUNNER" --list --filter tmux 2>&1)")"
 assert_eq "--changed combines with --filter" "test-git-env.sh" \
-  "$(names "$(list_override $'git/git.sh\nbin/tmux-status-cpu.sh' --filter git)")"
+  "$(names "$(list_override $'git/git.sh\nbin/tmux-helper.py' --filter git)")"
 
 # ── Throwaway repo copy ────────────────────────────────────────────────────────
 pristine="${tmpdir}/pristine"
@@ -128,12 +128,12 @@ assert_file_absent "${repo}/tests/.envs-built"
 
 log_trace "--- git mode: HEAD, staged, unstaged, untracked, renames ---"
 repo="$(fresh_copy gitmode)"
-echo "# unstaged" >> "${repo}/bin/tmux-status-cpu.sh"
+echo "# unstaged" >> "${repo}/bin/tmux-helper.py"
 echo "# staged" >> "${repo}/git/git.sh" && (cd "$repo" && git_q add git/git.sh)
 touch "${repo}/sh/newlib.sh"
 out="$(cd "$repo" && bash tests/run-tests.sh --list --changed 2>&1)"
 sel="$(names "$out")"
-for t in test-tmux-status.sh test-git-env.sh test-sh-libs.sh test-coverage-map.sh; do
+for t in test-tmux-helper.sh test-git-env.sh test-sh-libs.sh test-coverage-map.sh; do
   assert_contains "git mode selects $t" " $t " " $sel "
 done
 
