@@ -136,7 +136,7 @@ launch() {
 }
 run_args() { cat "$run_log" 2>/dev/null; }
 # has_arg_pair <a> <b>  — true if run args contain <a> immediately followed by <b>.
-has_arg_pair() { run_args | grep -xF -A1 -- "$1" | grep -qxF -- "$2"; }
+has_arg_pair() { run_args | grep -xF -A1 -- "$1" | grep -xF -- "$2" >/dev/null; }
 
 log_trace "--- claude-code-docker.sh: bash 3.2-safe array expansions ---"
 # macOS's /bin/bash 3.2 (any bash < 4.4) fails `"${a[@]}"` on an empty array
@@ -154,7 +154,7 @@ launch >/dev/null
 check "mounts cwd at its own real host path" has_arg_pair -v "${work}:${work}"
 check "sets -w to that same host path" has_arg_pair -w "${work}"
 check "uses the tagged image" grep -qxF "ai-claude-code:1.2.3.${build_n}" "$run_log"
-if run_args | tr '\n' ' ' | grep -qF "ai-claude-code:1.2.3.${build_n} claude --permission-mode auto"; then
+if run_args | tr '\n' ' ' | grep -F "ai-claude-code:1.2.3.${build_n} claude --permission-mode auto" >/dev/null; then
   ok "runs claude --permission-mode auto"
 else
   fail "claude --permission-mode auto missing in: $(run_args | tr '\n' ' ')"

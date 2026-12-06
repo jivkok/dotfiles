@@ -27,7 +27,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../testlib.sh"
 
 assert_pipx_package() {
   local pkg="$1"
-  if pipx list 2>/dev/null | grep -q "package $pkg"; then
+  if pipx list 2>/dev/null | grep "package $pkg" >/dev/null; then
     ok "pipx package installed: $pkg"
   else
     fail "pipx package not installed: $pkg"

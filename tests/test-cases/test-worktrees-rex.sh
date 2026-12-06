@@ -195,7 +195,7 @@ wait_until() {
   done
   return 1
 }
-block_contains() { capture_block "$1" | grep -qF "$2"; }
+block_contains() { capture_block "$1" | grep -F "$2" >/dev/null; }
 
 # ── new: layout ──────────────────────────────────────────────────────────────
 log_trace "--- new: layout ---"
@@ -347,7 +347,7 @@ start_fake_app() {
   : >"$log"
   rex --autostart=false "do" "$FAKE_APP" label="$label" out="$log" "$@" --all --for 120s >/dev/null 2>&1 &
   FAKE_PIDS+=("$!")
-  fake_up() { rex --autostart=false client ls --all --json 2>/dev/null | grep -qF "\"label\": \"$label\""; }
+  fake_up() { rex --autostart=false client ls --all --json 2>/dev/null | grep -F "\"label\": \"$label\"" >/dev/null; }
   wait_until fake_up
 }
 
@@ -577,7 +577,7 @@ selfx_pane="$(tmux list-panes -t "$(tmux list-windows -t "=$tx" -F '#{window_id}
 # scenario started with Rex pointed elsewhere: point it back at this test's
 # Rex server explicitly.
 tmux send-keys -t "$selfx_pane" "cd '$repo_x' && REX_RUNTIME_DIR='$REX_RUNTIME_DIR' WT_MULTIPLEXER=auto '$WT' cleanup feature/selfx --force >'$selfx_log' 2>&1" Enter
-selfx_gone() { ! tmux list-windows -t "=$tx" -F '#{window_name}' 2>/dev/null | grep -qxF feature/selfx; }
+selfx_gone() { ! tmux list-windows -t "=$tx" -F '#{window_name}' 2>/dev/null | grep -xF feature/selfx >/dev/null; }
 check "cross self-cleanup: tmux window closed after the script" wait_until selfx_gone
 check "cross self-cleanup: Rex window closed immediately" grep -qF "Closed Rex window 'feature/selfx'" "$selfx_log"
 check "cross self-cleanup: tmux close deferred" grep -qF "Closing tmux window 'feature/selfx' in session '$tx' on exit" "$selfx_log"

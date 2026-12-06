@@ -159,7 +159,7 @@ wt_is_locked() {
 
 tmux_session_exists() { tmux has-session -t "=$1" 2>/dev/null; }
 tmux_window_exists() {
-  tmux list-windows -t "=$1" -F '#{window_name}' 2>/dev/null | grep -qxF "$2"
+  tmux list-windows -t "=$1" -F '#{window_name}' 2>/dev/null | grep -xF "$2" >/dev/null
 }
 window_gone() { ! tmux_window_exists "$@"; }
 
@@ -184,7 +184,7 @@ wait_until_long() {
 }
 
 # -J joins wrapped lines: long commands wrap in the narrower panes.
-pane_contains() { tmux capture-pane -pJ -S - -t "$1" 2>/dev/null | grep -qF "$2"; }
+pane_contains() { tmux capture-pane -pJ -S - -t "$1" 2>/dev/null | grep -F "$2" >/dev/null; }
 
 # wait_pane_contains <pane-target> <substring> -- polls capture-pane briefly.
 wait_pane_contains() { wait_until pane_contains "$@"; }

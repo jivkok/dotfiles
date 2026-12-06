@@ -41,7 +41,7 @@ if [[ "$(uname -s)" = "Linux" ]]; then
     fail "docker group not found"
   fi
 
-  if id -nG "${USER:-$(id -un)}" | grep -qw docker; then
+  if id -nG "${USER:-$(id -un)}" | grep -w docker >/dev/null; then
     ok "user is in docker group"
   else
     fail "user is not in docker group"

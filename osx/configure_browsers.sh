@@ -182,7 +182,7 @@ install_firefox_extension() {
     log_error "failed to download extension ${ext_id}"
     return 1
   fi
-  if file "$xpi_path" 2>/dev/null | grep -qi "HTML"; then
+  if file "$xpi_path" 2>/dev/null | grep -i "HTML" >/dev/null; then
     rm -f "$xpi_path"
     log_error "extension download returned HTML page for ${ext_id}"
     return 1

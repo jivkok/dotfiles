@@ -275,7 +275,7 @@ function backup_folder_if_exists() {
       count=$((count + 1))
     done
     log_trace "Backing up $path to $backup_path"
-    cp -r "$path" "$backup_path"
+    cp -R "$path" "$backup_path"
   fi
 }
 

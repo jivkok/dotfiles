@@ -76,7 +76,7 @@ is_vm_linux() {
     fi
   done
   if [[ -n "$dmi" ]]; then
-    echo "$dmi" | grep -qiE 'KVM|QEMU|VirtualBox|VMware|Microsoft Corporation|Hyper-V|Xen|Bochs' && return 0 || return 1
+    echo "$dmi" | grep -iE 'KVM|QEMU|VirtualBox|VMware|Microsoft Corporation|Hyper-V|Xen|Bochs' >/dev/null && return 0 || return 1
   fi
 
   # dmidecode (may need sudo)
@@ -85,11 +85,11 @@ is_vm_linux() {
       # Avoid prompting forever; if sudo needs a password and no tty, it will fail fast.
       if sudo -n true >/dev/null 2>&1; then
         sudo dmidecode -s system-manufacturer -s system-product-name 2>/dev/null \
-          | grep -qiE 'KVM|QEMU|VirtualBox|VMware|Microsoft Corporation|Hyper-V|Xen|Bochs' && return 0 || return 1
+          | grep -iE 'KVM|QEMU|VirtualBox|VMware|Microsoft Corporation|Hyper-V|Xen|Bochs' >/dev/null && return 0 || return 1
       else
         # Try interactive sudo as a best-effort; if it fails, fall through.
         if sudo dmidecode -s system-manufacturer -s system-product-name 2>/dev/null \
-          | grep -qiE 'KVM|QEMU|VirtualBox|VMware|Microsoft Corporation|Hyper-V|Xen|Bochs'
+          | grep -iE 'KVM|QEMU|VirtualBox|VMware|Microsoft Corporation|Hyper-V|Xen|Bochs' >/dev/null
         then
           return 0
         else
@@ -99,7 +99,7 @@ is_vm_linux() {
     else
       # dmidecode exists but no sudo; try anyway (might work as root)
       dmidecode -s system-manufacturer -s system-product-name 2>/dev/null \
-        | grep -qiE 'KVM|QEMU|VirtualBox|VMware|Microsoft Corporation|Hyper-V|Xen|Bochs' && return 0 || return 1
+        | grep -iE 'KVM|QEMU|VirtualBox|VMware|Microsoft Corporation|Hyper-V|Xen|Bochs' >/dev/null && return 0 || return 1
     fi
   fi
 

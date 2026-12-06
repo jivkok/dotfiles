@@ -46,7 +46,7 @@ fi
 # Returns 0 if a model (bare name or name:tag) is present in `ollama list`.
 _ollama_model_exists() {
   local name="$1"
-  ollama list | awk 'NR>1 {print $1}' | grep -qE "^${name}(:|\$)"
+  ollama list | awk 'NR>1 {print $1}' | grep -E "^${name}(:|\$)" >/dev/null
 }
 
 # Pulls a base model via `ollama pull` if not already present.

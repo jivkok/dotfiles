@@ -755,7 +755,7 @@ tmux_close_window_if_exists() {
   wid="$(tmux_window_id "$session" "$window")"
   [ -n "$wid" ] || return 0
   if [ -n "${TMUX_PANE:-}" ] \
-    && tmux list-panes -t "$wid" -F '#{pane_id}' | grep -qxF "$TMUX_PANE"; then
+    && tmux list-panes -t "$wid" -F '#{pane_id}' | grep -xF "$TMUX_PANE" >/dev/null; then
     tmux kill-pane -a -t "$TMUX_PANE"
     DEFERRED_WINDOW="$wid"
     trap run_deferred_closes EXIT

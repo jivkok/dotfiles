@@ -115,7 +115,7 @@ assert_eq "backup_file_if_exists: backup created" "1" "$backup_count"
 
 # Backup name matches YYYY-MM-DD_HH-MM-SS format
 backup_name=$(find "$tmpdir" -maxdepth 1 -name "backup-test.txt.*" | head -1)
-if echo "$backup_name" | grep -qE 'backup-test\.txt\.[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}'; then
+if echo "$backup_name" | grep -E 'backup-test\.txt\.[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}' >/dev/null; then
   ok "backup_file_if_exists: backup name matches timestamp format"
 else
   fail "backup_file_if_exists: unexpected backup name format: $backup_name"

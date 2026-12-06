@@ -678,7 +678,7 @@ SHELL [\"/bin/bash\", \"-o\", \"pipefail\", \"-c\"]
   # instantly.
   _proj_hash="$(printf '%s' "$_dockerfile" | _sha256 | cut -c1-12)"
   _proj_tag="${IMAGE_NAME}-proj:${_proj_hash}"
-  if ! docker images "${IMAGE_NAME}-proj" --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -qxF "$_proj_tag"; then
+  if ! docker images "${IMAGE_NAME}-proj" --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -xF "$_proj_tag" >/dev/null; then
     log_info "Building project image ${_proj_tag} (apt: ${_apt_sorted:-none}; recipes: ${_recipes_sorted:-none}) ..."
     if ! printf '%s' "$_dockerfile" | docker build -t "$_proj_tag" -; then
       log_error "claude-code-docker.sh: building the project image failed."
