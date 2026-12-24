@@ -87,11 +87,11 @@ IFS=$'\n\t'
 #                         # when that hash is new - an unchanged project
 #                         # starts instantly, while a new Claude Code base
 #                         # image (new version, or a bumped BUILD) yields a
-#                         # new hash and triggers exactly one rebuild. Old
-#                         # project-tagged images are NOT pruned automatically
-#                         # as they age out; `docker image prune` / `docker
-#                         # rmi ai-claude-code-proj:...` by hand if they
-#                         # accumulate.
+#                         # new hash and triggers exactly one rebuild. After
+#                         # building a new project image, every other
+#                         # project-tagged image that no container uses is
+#                         # removed (best-effort); another project's image
+#                         # is simply rebuilt on its next run.
 #
 #   env:                  # env vars for the container; each entry is
 #                         # EITHER:
@@ -684,6 +684,15 @@ SHELL [\"/bin/bash\", \"-o\", \"pipefail\", \"-c\"]
       log_error "claude-code-docker.sh: building the project image failed."
       exit 1
     fi
+    # A new hash was just built, so older ones may have been superseded:
+    # drop every other project image no container (running or stopped) uses.
+    # Best-effort; one still in use makes `docker rmi` fail and is kept.
+    _in_use="$(docker ps -a --format '{{.Image}}' 2>/dev/null)"
+    while IFS= read -r _old; do
+      [ -z "$_old" ] || [ "$_old" = "$_proj_tag" ] && continue
+      grep -qxF "$_old" <<<"$_in_use" && continue
+      docker rmi "$_old" >/dev/null 2>&1 && log_info "Removed unused project image ${_old}"
+    done < <(docker images "${IMAGE_NAME}-proj" --format '{{.Repository}}:{{.Tag}}' 2>/dev/null)
   fi
   IMAGE_TAG="$_proj_tag"
 fi
