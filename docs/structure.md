@@ -66,7 +66,7 @@ Minimal package scripts: `linux/configure_packages_minimal_debian.sh` and `linux
 | Component | Full profile | Minimal profile |
 |-----------|:------------:|:---------------:|
 | Bash profile | ✓ | ✓ |
-| ZSH + oh-my-zsh + Starship | ✓ | ✗ |
+| ZSH + oh-my-zsh + Starship (`starship/`, `bin/configure_starship.sh`; see `docs/starship-prompt.md`) | ✓ | ✗ |
 | Git config/identity | ✓ | ✗ |
 | Vim + plugins | ✓ | ✗ |
 | Tmux | ✓ (config + plugins) | ✓ (config only) |

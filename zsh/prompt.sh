@@ -1,9 +1,11 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034,SC1087,SC2016  # ZSH_THEME_*, PROMPT, RPROMPT are zsh special vars; $fg[x] and single-quoted prompt strings are zsh syntax
 
-if command -v starship >/dev/null 2>&1; then
+# shellcheck source=../starship/select.sh
+[ -f "$dotdir/starship/select.sh" ] && source "$dotdir/starship/select.sh" # absent on minimal deployments
 
-  export STARSHIP_CONFIG="$dotdir/zsh/starship.toml"
+if command -v starship >/dev/null 2>&1 && type _dotfiles_starship_init >/dev/null 2>&1 && _dotfiles_starship_init zsh; then
+
   eval "$(starship init zsh)"
 
 elif [ -d "$ZSH" ] && [ -n "$ZSH_CACHE_DIR" ] && [ -n "$ZSH_CUSTOM" ] && [ -n "$SHORT_HOST" ]; then # checks for .oh-my-zsh presense

@@ -1,2 +1,6 @@
 # Set the default behavior in case core.autocrlf is not set
 * text=auto
+
+# Shell scripts run under bash (incl. Git for Windows): always LF
+*.sh text eol=lf
+*.py text eol=lf

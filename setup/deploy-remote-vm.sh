@@ -59,7 +59,6 @@ rsync -az --delete \
   --include="bash/completion.sh" \
   --include="bash/options.sh" \
   --include="bash/prompt.sh" \
-  --exclude="bash/starship.toml" \
   --exclude="bash/*" \
   --include="bin/" \
   --include="bin/tmux-helper.py" \

@@ -208,6 +208,16 @@ sync_fonts_cache() {
   log_trace "Cache sync complete."
 }
 
+# The Starship prompt needs the Nerd Font (OS and Git glyphs). It is part of the fonts repo
+# (InconsolataNerdFont-{Regular,Bold}.ttf, non-Mono flavor), so the sync above already brought it in.
+# Non-fatal: the prompt still works, icons just render as placeholders.
+NERD_FONT_FILE="InconsolataNerdFont-Regular.ttf"
+
+check_nerd_font() {
+  [[ -f "$DOTFILES_FONTS_DIR/$NERD_FONT_FILE" ]] \
+    || log_trace "WARN: $NERD_FONT_FILE not found in $DOTFILES_FONTS_DIR (is it in ${FONTS_REPO_OWNER}/${FONTS_REPO_NAME}?); prompt icons may not render."
+}
+
 install_fonts_macos() {
   if $_skip_gui; then
     log_trace "macOS: headless mode (DOT_SKIP_GUI); skipping font installation."
@@ -267,6 +277,7 @@ main() {
   log_trace "Repo=${FONTS_REPO_OWNER}/${FONTS_REPO_NAME} ref=$FONTS_REPO_REF"
 
   sync_fonts_cache
+  check_nerd_font
 
   if $_is_osx; then
     install_fonts_macos

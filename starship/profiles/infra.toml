@@ -1,0 +1,10 @@
+# modules: $kubernetes$azure$aws$docker_context
+# Infrastructure management machine: cloud/cluster context.
+
+[kubernetes]
+disabled = false
+format = '[$symbol$context( \($namespace\))]($style) '
+
+[azure]
+disabled = false
+format = '[$symbol($subscription)]($style) '

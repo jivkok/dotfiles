@@ -111,6 +111,57 @@ function prompt {
     return ' '
 }
 
+# Starship prompt (primary). The native `prompt` function above stays as the fallback:
+# it remains in place when starship, the generated config or the init fails.
+# Config selection mirrors starship/select.sh: DOTFILES_PROMPT_PROFILE (session) > ~\.config\dotfiles\prompt-profile (machine) > default.
+# Syntax must stay valid in Windows PowerShell 5.1 (avoid PowerShell 7-only operators).
+function Get-StarshipConfigPath {
+    $root = if ($env:DOTFILES) { $env:DOTFILES } else { Split-Path -Parent $PSScriptRoot }
+    $profileName = $env:DOTFILES_PROMPT_PROFILE
+    if (-not $profileName) {
+        $machineFile = Join-Path $HOME '.config\dotfiles\prompt-profile'
+        if (Test-Path $machineFile) { $profileName = (Get-Content $machineFile -TotalCount 1) }
+    }
+    if ($profileName -notmatch '^[A-Za-z0-9_-]+$') { $profileName = 'default' }
+    foreach ($name in @($profileName, 'default')) {
+        $path = Join-Path $root "starship\generated\left-$name.toml"
+        if (Test-Path $path) { return $path }
+    }
+    return $null
+}
+
+# Called by starship before each prompt: keeps the native prompt's window title
+# (the elevation marker comes from DOTFILES_ELEVATED, set above). Must not touch $LASTEXITCODE.
+$script:StarshipTitlePrefix = "$env:USERNAME @ $env:COMPUTERNAME : "
+function Invoke-Starship-PreCommand {
+    $host.UI.RawUI.WindowTitle = $script:StarshipTitlePrefix + (Get-Location)
+}
+
+if (Get-Command starship -ErrorAction SilentlyContinue) {
+    # An explicit user STARSHIP_CONFIG (one we did not export) wins.
+    if ((-not $env:STARSHIP_CONFIG) -or ($env:STARSHIP_CONFIG -eq $env:DOTFILES_STARSHIP_CONFIG)) {
+        $starshipConfig = Get-StarshipConfigPath
+        if ($starshipConfig) {
+            $env:STARSHIP_CONFIG = $starshipConfig
+            $env:DOTFILES_STARSHIP_CONFIG = $starshipConfig
+        }
+    }
+    if ($env:STARSHIP_CONFIG -and (Test-Path $env:STARSHIP_CONFIG)) {
+        $wid = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+        $prp = New-Object System.Security.Principal.WindowsPrincipal($wid)
+        if ($prp.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            $env:DOTFILES_ELEVATED = '1'
+        }
+        try {
+            Invoke-Expression (& starship init powershell --print-full-init | Out-String)
+            $global:DotfilesStarshipActive = $true
+        }
+        catch {
+            Write-Warning "Starship init failed, using the native prompt: $_"
+        }
+    }
+}
+
 # VS
 
 if (Test-Path "${env:ProgramFiles}\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat") {
@@ -191,6 +242,10 @@ if (Get-Command zoxide -ErrorAction SilentlyContinue) {
 # Custom settings
 if (Test-Path "$Home\profile.ps1") {
     . "$Home\profile.ps1"
+}
+# posh-git (may be imported by the local profile) stays for completion; once Starship is active it renders Git status
+if ($global:DotfilesStarshipActive -and (Get-Variable GitPromptSettings -Scope Global -ErrorAction SilentlyContinue)) {
+    $global:GitPromptSettings.EnablePromptStatus = $false
 }
 
 function Update-GitRepos {

@@ -109,8 +109,59 @@ function Write-PsmuxConfig($dotfiles) {
   [IO.File]::WriteAllText($target, $content, [Text.UTF8Encoding]::new($false))
 }
 
+function Write-StarshipConfig($dotfiles) {
+  # Assemble starship/generated/*.toml with bin/configure_starship.sh, using the bash that ships with Git for Windows.
+  # Idempotent (the script rewrites only changed files). Without bash, SetEnv.ps1 keeps the native prompt.
+  $bash = $null
+  $candidates = @(
+    "${Env:ProgramW6432}\Git\bin\bash.exe",
+    "${Env:ProgramFiles}\Git\bin\bash.exe",
+    "${Env:ProgramFiles(x86)}\Git\bin\bash.exe",
+    "${Env:LOCALAPPDATA}\Programs\Git\bin\bash.exe")
+  foreach ($candidate in $candidates) {
+    if ($candidate -and (Test-Path $candidate)) { $bash = $candidate; break }
+  }
+  if (-not $bash) {
+    # Fall back to the git on PATH (e.g. a custom install dir): <root>\cmd\git.exe -> <root>\bin\bash.exe
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    if ($git) {
+      $guess = Join-Path (Split-Path (Split-Path $git.Source)) 'bin\bash.exe'
+      if (Test-Path $guess) { $bash = $guess }
+    }
+  }
+  if (-not $bash) {
+    Write-Warning 'Git bash not found: Starship config not generated; the native prompt will be used.'
+    return
+  }
+  Write-Output 'Generating Starship configs'
+  & $bash -c "'$($dotfiles.Replace('\', '/'))/bin/configure_starship.sh'"
+  if ($LASTEXITCODE -ne 0) { Write-Warning "configure_starship.sh failed (exit $LASTEXITCODE); the native prompt will be used." }
+}
+
+function EnsureNerdFont($files) {
+  # Nerd Font files (non-Mono Inconsolata) come from the jivkok/fonts GitHub repo.
+  # Idempotent: skipped when all files are already in $dotfiles\fonts. Non-fatal.
+  $fontsDir = Join-Path $dotfiles 'fonts'
+  $missing = $files | Where-Object { -not (Test-Path (Join-Path $fontsDir $_)) }
+  if (-not $missing) { return }
+  try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+    New-Item -ItemType Directory -Force -Path $fontsDir | Out-Null
+    foreach ($f in $missing) {
+      Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/jivkok/fonts/main/$f" -OutFile (Join-Path $fontsDir $f)
+    }
+  }
+  catch {
+    Write-Warning "Could not fetch the Nerd Font: $_"
+  }
+}
+
 function InstallFont($fontFileName) {
   $fontPath = [IO.Path]::Combine($dotfiles, 'fonts', $fontFileName)
+  if (!(Test-Path $fontPath)) {
+    Write-Warning "$fontPath not found (run bin/configure_fonts.sh or add the file to the fonts repo); skipping."
+    return
+  }
   $ssfFonts = 0x14
   $Shell = New-Object -ComObject Shell.Application
   $SystemFontsFolder = $Shell.Namespace($ssfFonts)
@@ -170,6 +221,7 @@ try {
   InstallChocolateyPackage 'ripgrep' # Command-line regex text search tool, like grep
   InstallChocolateyPackage 'zoxide' # replacement for cd, inspired by z. It remembers most-frequently-used directories and uses it for navigation.
   InstallChocolateyPackage 'fzf' # CLI text fuzzy finder
+  InstallChocolateyPackage 'starship' # Cross-shell prompt (windows/SetEnv.ps1 falls back to the native prompt without it)
   Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
   Install-Module PSFzf -Scope CurrentUser
 
@@ -211,6 +263,7 @@ try {
   }
 
   Write-PsmuxConfig $dotfiles
+  Write-StarshipConfig $dotfiles
 
   $dotfileswindows = Join-Path $dotfiles "windows"
   if (!(Test-Path $dotfileswindows)) {
@@ -248,6 +301,11 @@ try {
   # Fonts
   Write-Output 'Installing font "Inconsolata-g for Powerline"'
   InstallFont 'Inconsolata-g for Powerline.otf'
+  # Nerd Font (prompt icons: OS, Git), non-Mono flavor. Select "Inconsolata Nerd Font" in Windows Terminal / VS Code.
+  Write-Output 'Installing font "Inconsolata Nerd Font"'
+  EnsureNerdFont @('InconsolataNerdFont-Regular.ttf', 'InconsolataNerdFont-Bold.ttf')
+  InstallFont 'InconsolataNerdFont-Regular.ttf'
+  InstallFont 'InconsolataNerdFont-Bold.ttf'
 
   # Environment variables
   Write-Output 'Setting environment variable _NT_SYMBOL_PATH'

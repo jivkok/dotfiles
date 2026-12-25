@@ -20,6 +20,7 @@ After any code change:
 - `docs/development.md` — conventions, rules, refactoring playbook, and validation checklists
 - `docs/testing.md` — testing approach, workflow, environments, and scripts reference
 - `docs/coding-conventions.md` — coding conventions (detail files in `docs/coding-conventions/`)
+- `docs/starship-prompt.md` — Starship prompt architecture, profiles, fonts, performance
 - `docs/mcp-servers.md` — MCP servers configured for AI agents
 - `docs/worktrees.md` — `wt` worktree tasks, tmux/Rex backends (`WT_MULTIPLEXER`), task window layout
 

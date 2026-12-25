@@ -1,9 +1,11 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034  # color vars and GIT_PS1_* are used by __git_ps1 / PS1 string; full palette is intentional
 
-if command -v starship >/dev/null 2>&1; then
+# shellcheck source=../starship/select.sh
+[ -f "$dotdir/starship/select.sh" ] && source "$dotdir/starship/select.sh" # absent on minimal deployments
 
-  export STARSHIP_CONFIG="$dotdir/bash/starship.toml"
+if command -v starship >/dev/null 2>&1 && type _dotfiles_starship_init >/dev/null 2>&1 && _dotfiles_starship_init left; then
+
   eval "$(starship init bash)"
 
 else

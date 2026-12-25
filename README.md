@@ -30,7 +30,7 @@ Machine configuration scripts for macOS, Linux (Debian/Ubuntu, Arch), and Window
 
 | Area | Details |
 |------|---------|
-| Shell | Bash and Zsh — options, prompt (Starship), aliases, functions (`sh/`) |
+| Shell | Bash and Zsh — options, prompt (Starship, see `docs/starship-prompt.md`), aliases, functions (`sh/`) |
 | Git | Config, aliases, global gitignore (`git/`) |
 | Python | python3, pip, pipx + packages (`python/`) |
 | Node.js | Node, npm, global packages (`nodejs/`) |

@@ -1,0 +1,157 @@
+# Canonical Starship settings shared by bash, zsh and PowerShell.
+# Not used directly: bin/configure_starship.sh assembles the effective config
+# (this file + the `format` line + an optional profile overlay) into starship/generated/.
+# Layout and profile model: docs/starship-prompt.md. Keep `format` out of this file: it is
+# generated so that only the listed modules are evaluated.
+
+add_newline = true
+command_timeout = 500
+
+[username]
+style_user = "yellow bold"
+style_root = "red bold"
+format = "[$user]($style) "
+show_always = true
+disabled = false
+
+[hostname]
+ssh_only = false
+ssh_symbol = '⇄ '
+format = '[$ssh_symbol$hostname](bold yellow) '
+trim_at = "."
+disabled = false
+
+# "@ " plus the OS glyph, directly in front of the hostname without a space (module order: username, os,
+# hostname). Exactly three icons (Nerd Font): Apple U+F179, Tux U+F17C, Windows U+F17A. Every Linux distro
+# (and anything else) maps to Tux. The module reports the OS of the machine the shell runs on (also over SSH).
+[os]
+format = "@ [$symbol]($style)"
+style = "bold yellow"
+disabled = false
+
+[os.symbols]
+AIX = ""
+Alpaquita = ""
+AlmaLinux = ""
+Alpine = ""
+ALTLinux = ""
+Amazon = ""
+Android = ""
+AOSC = ""
+Arch = ""
+Artix = ""
+Bazzite = ""
+Bluefin = ""
+CachyOS = ""
+CentOS = ""
+Debian = ""
+Elementary = ""
+DragonFly = ""
+Emscripten = ""
+EndeavourOS = ""
+Fedora = ""
+FreeBSD = ""
+Garuda = ""
+Gentoo = ""
+HardenedBSD = ""
+Hurd = ""
+Illumos = ""
+Ios = ""
+InstantOS = ""
+Kali = ""
+KDENeon = ""
+Linux = ""
+Mabox = ""
+Macos = ""
+Manjaro = ""
+Mariner = ""
+MidnightBSD = ""
+Mint = ""
+NetBSD = ""
+NixOS = ""
+Nobara = ""
+OpenBSD = ""
+OpenCloudOS = ""
+openEuler = ""
+openSUSE = ""
+OracleLinux = ""
+PikaOS = ""
+Pop = ""
+Raspbian = ""
+Redhat = ""
+RedHatEnterprise = ""
+RockyLinux = ""
+Redox = ""
+Solus = ""
+SUSE = ""
+Ubuntu = ""
+Ultramarine = ""
+Unknown = ""
+Uos = ""
+Void = ""
+Windows = ""
+Zorin = ""
+
+# Elevation marker: SetEnv.ps1 sets DOTFILES_ELEVATED=1 in an Administrator PowerShell (root is already styled by [username]).
+[env_var.DOTFILES_ELEVATED]
+variable = "DOTFILES_ELEVATED"
+format = '[#](bold red) '
+
+[character]
+success_symbol = "[\\$](green)"
+error_symbol = "[✗](bold red)"
+disabled = false
+
+[directory]
+truncation_length = 5
+truncate_to_repo = false
+format = ': [$path]($style)[$read_only]($read_only_style) '
+style = "bold green"
+use_os_path_sep = true
+disabled = false
+
+[git_branch]
+always_show_remote = false
+format = '[$symbol$branch(:$remote_branch)]($style) '
+symbol = ':'
+style = 'bold blue'
+disabled = false
+
+# Detached HEAD: the short hash is shown (git_branch shows "HEAD").
+[git_commit]
+format = '[\($hash\)]($style) '
+tag_disabled = true
+style = 'bold blue'
+disabled = false
+
+[git_state]
+format = '[\($state( $progress_current/$progress_total)\)]($style) '
+style = 'bold yellow'
+disabled = false
+
+# Counts are shown only when non-zero (starship omits empty variables).
+[git_status]
+format = '([$conflicted$deleted$renamed$modified$staged$untracked$stashed$ahead_behind]($style) )'
+style = 'bold yellow'
+conflicted = '=$count'
+deleted = '✘$count'
+renamed = '»$count'
+modified = '±$count'
+staged = '+$count'
+untracked = '?$count'
+stashed = '\$$count'
+ahead = '⇡$count'
+behind = '⇣$count'
+diverged = '⇡$ahead_count⇣$behind_count'
+disabled = false
+
+[status]
+format = '[✗ $status]($style) '
+style = 'bold red'
+disabled = false
+
+[cmd_duration]
+min_time = 5000
+format = '[ $duration]($style) '
+style = 'bold yellow'
+disabled = false

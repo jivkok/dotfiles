@@ -1,0 +1,5 @@
+# modules: $python$nodejs$dotnet$golang$rust$java
+# Development workstation: language runtimes (shown only inside matching projects, via Starship's native detection).
+
+[dotnet]
+format = ': [$symbol($version )(FX $tfm )]($style)'
