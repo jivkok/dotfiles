@@ -160,7 +160,6 @@ See [`docs/testing.md`](./docs/testing.md) for details.
 | [`docs/development.md`](./docs/development.md) | Development workflow and agent pipeline |
 | [`docs/testing.md`](./docs/testing.md) | Test architecture, environments, Docker images, test categories, scripts reference |
 | [`docs/coding-conventions.md`](./docs/coding-conventions.md) | Shell scripting conventions |
-| [`docs/mcp-servers.md`](./docs/mcp-servers.md) | MCP servers configured for AI agents |
 
 ---
 

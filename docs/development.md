@@ -3,11 +3,11 @@
 ## Rules
 
 ### Mandatory testing after every change
-After any code change, run `/run-tests` to verify nothing is broken.
+After any code change, run `/test-run` to verify nothing is broken.
 
-If setup files changed (see `docs/testing.md` — Setup Files Per OS), first run `/setup-test-envs` to rebuild affected environments, then run `/run-tests`.
+`/test-run` builds the test environments itself; `/test-envs-setup` only pre-builds them.
 
-These commands are part of the inner dev loop. If either fails, do not move on — investigate the failure, fix the code, and re-run until all tests pass. A change is not complete until the full test cycle is green.
+This is part of the inner dev loop. If it fails, do not move on — investigate the failure, fix the code, and re-run until all tests pass. A change is not complete until the full test cycle is green.
 
 ### Setup idempotency
 Setup & configure scripts must be idempotent.
@@ -152,7 +152,7 @@ Bad (enumerates files):
 Add --all and --filter flags to test runner
 
 Updates run-tests.sh with argument parsing. Updates docs/testing.md
-with a flag reference table. Updates .claude/commands/run-tests.md.
+with a flag reference table. Updates .claude/skills/test-run/SKILL.md.
 ```
 
 Good (states intent):
@@ -164,9 +164,9 @@ skipped, targeted, or enforced depending on context.
 ```
 
 ### Testing
-After any code change, run `/run-tests` to verify nothing is broken.
+After any code change, run `/test-run` to verify nothing is broken.
 
-If setup files changed (see `docs/testing.md` — Setup Files Per OS), first run `/setup-test-envs` to rebuild affected environments, then run `/run-tests`.
+`/test-run` builds the test environments itself; `/test-envs-setup` only pre-builds them.
 
 **Policy on test modifications:**
 - If tests fail: investigate and fix the code. Do not modify tests to make them pass.

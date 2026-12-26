@@ -222,7 +222,7 @@ Recommended next step: a follow-up task for option 1, OSC 7501 status from Claud
 
 ## Testing
 
-Automated (`/run-tests`):
+Automated (`/test-run`):
 
 - `tests/test-cases/test-worktrees.sh` (tmux, real isolated server, Rex made unreachable): backend selection (auto in tmux, in Rex, both, neither; explicit overrides; invalid value; unavailable backend without substitution), `none` mode with failing tmux/rex stubs, the default and custom layouts (pane count, order, titles, proportions, focus, placeholders, zero side panes), layout file errors, `wt here` (naming, `~N`, close, detached HEAD, subdirectory, inside a task worktree, `{name}`/`{branch}`, `none`, bad options), the `list` "other windows" section, and the existing lifecycle scenarios.
 - `tests/test-cases/test-worktrees-rex.sh` (requires `rex`; skipped where it's missing): an isolated Rex server (`REX_RUNTIME_DIR`, `--state-dir`, `--restore=false`), covering layout and per-block directories, no duplicates, `open` activation, switching the app's view (a `rex do` stand-in app that accepts or refuses `session.select`, plus no app and an unknown `REX_CLIENT`), two worktrees, same-basename repos, manually closed window, atomic creation failure and recovery, headless running, `done`/`cleanup` closing, self-cleanup from inside the window, and an unreachable server. With an isolated tmux server alongside it, it also covers `wt here` in Rex, Rex-first `auto` (reachable, unreachable, inside tmux, inside Rex with the server down) and cross-multiplexer behavior (warnings both ways, `list` columns, `done`/`cleanup`/`here --close` closing in both, Rex unreachable, `none`).

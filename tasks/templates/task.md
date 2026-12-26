@@ -13,25 +13,33 @@ What needs to be done and why. Be specific about the scope.
 - [ ] Specific, testable condition 1
 - [ ] Specific, testable condition 2
 
+## Manual Verification
+
+<!-- Optional. Checks only the user can do (other OS, real machine). -->
+
 ## Out of Scope
 
 <!-- Optional. List explicitly what this task does NOT cover. -->
-<!-- Requirements agent will fill this in if left blank.     -->
+<!-- Analyst will fill this in if left blank.     -->
 
 ## Edge Cases / Test Scenarios
 
 <!-- Optional. List non-obvious inputs or states to handle.  -->
-<!-- Requirements agent will fill this in if left blank.     -->
+<!-- Analyst will fill this in if left blank.     -->
 
 ## Questions
 
-<!-- Triage agent appends here when clarification is needed. -->
+<!-- Analyst appends here only for questions that block on the user. -->
 <!-- Remove this section once all questions are resolved.    -->
 
 ## Assumptions
 
-<!-- Requirements agent appends documented assumptions here. -->
+<!-- Analyst appends documented assumptions here. -->
 
 ## Implementation Notes
 
-<!-- Dev agent appends notes here on completion.            -->
+<!-- Engineer appends notes here on completion.            -->
+
+## Failure Reason
+
+<!-- Engineer appends here if blocked.                     -->

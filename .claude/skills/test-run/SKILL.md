@@ -1,3 +1,9 @@
+---
+name: test-run
+description: "Run the dotfiles test suite, locally and in any registered Docker environments: only tests covering the changed files by default, or the full suite with --full or --all. Use after any code change and before reporting work done."
+argument-hint: "[--full | --all | --filter <cmd> | --changed <ref>] [--list]"
+---
+
 Run the test suite across all environments (local + any Docker images registered in tests/.testenv).
 
 Arguments: $ARGUMENTS

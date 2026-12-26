@@ -2,16 +2,27 @@
 
 ## Purpose
 
-This repository bootstraps macOS, Linux, and Windows machines by installing core CLI/dev tools (Homebrew / apt / pacman / Chocolatey), configuring shell environments (bash/zsh), git, vim/neovim, tmux, fzf, and linking dotfiles in a way that preserves local overrides. Changes involve editing setup/configure scripts; validate with `/run-tests` (and the full suite, `/run-tests --full`) before reporting done.
+This repository bootstraps macOS, Linux, and Windows machines by installing core CLI/dev tools (Homebrew / apt / pacman / Chocolatey), configuring shell environments (bash/zsh), git, vim/neovim, tmux, fzf, and linking dotfiles in a way that preserves local overrides. Changes involve editing setup/configure scripts; validate with `/test-run` (and the full suite, `/test-run --full`) before reporting done.
+
+### Codex and OpenCode
+
+For skills listed below as `/name` in Claude Code, use `$name` in Codex and
+`@name` in OpenCode. Both use wrappers in `.agents/skills/` that reuse the
+workflows in `.claude/skills/` and roles in `.claude/agents/`. Resolve paths
+from the repository root. Claude's tool permissions and model settings apply
+only in Claude.
+
+In all three tools, run `task-create`, `task-clarify`, or `task-implement` only
+when the user explicitly invokes that skill. Never start the next step automatically,
+and do not delegate to the `analyst` or `engineer` agents on your own.
 
 ## Agent Validation Steps
 
 After any code change:
-1. While iterating, run `/run-tests` (runs `tests/run-tests.sh --changed`: only the tests covering the changed files).
-2. Before reporting done, run the full suite: `/run-tests --full` (no `--changed`) — mandatory.
-3. If setup files changed (see `docs/testing.md` — Setup Files Per OS), run `/setup-test-envs` first.
-4. New scripts need a covering test (`# COVERS:` header) or a `tests/coverage-exclude` entry with a reason — `test-coverage-map.sh` enforces this.
-5. Scripts must be idempotent — safe to run multiple times on an already-configured system.
+1. While iterating, run `/test-run` (runs `tests/run-tests.sh --changed`: only the tests covering the changed files). It builds the test environments itself; `/test-envs-setup` only pre-builds them.
+2. Before reporting done, run the full suite: `/test-run --full` (no `--changed`) — mandatory.
+3. New scripts need a covering test (`# COVERS:` header) or a `tests/coverage-exclude` entry with a reason — `test-coverage-map.sh` enforces this.
+4. Scripts must be idempotent — safe to run multiple times on an already-configured system.
 
 ## Docs for when working in the repo (read next)
 
@@ -21,22 +32,10 @@ After any code change:
 - `docs/testing.md` — testing approach, workflow, environments, and scripts reference
 - `docs/coding-conventions.md` — coding conventions (detail files in `docs/coding-conventions/`)
 - `docs/starship-prompt.md` — Starship prompt architecture, profiles, fonts, performance
-- `docs/mcp-servers.md` — MCP servers configured for AI agents
 - `docs/worktrees.md` — `wt` worktree tasks, tmux/Rex backends (`WT_MULTIPLEXER`), task window layout
 
 ## Task Pipeline
 
-This repo uses a file-based multi-agent task pipeline for managing work autonomously. Submit tasks with `/create-task <description>`. Tasks flow through:
+File-based task pipeline: `tasks/inbox/ → clarifying/ → ready/ → in-progress/ → done/` (`clarifying/` = blocked on a user answer; `failed/` is re-queued by hand). Skills: `/task-create`, `/task-clarify`, `/task-implement`; roles in `.claude/agents/` (analyst, engineer).
 
-```
-tasks/inbox/ → tasks/clarifying/ → tasks/ready/ → tasks/in-progress/ → tasks/done/
-```
-
-Commands:
-- `/create-task <description>` — submit a task and immediately triage it
-- `/triage` — route all inbox tasks to ready/ or clarifying/
-- `/clarify` — fill in requirements for all clarifying tasks
-- `/implement` — implement one ready task (includes /simplify review)
-- `/run-pipeline` — full-auto: triage → clarify → implement until empty
-
-ONLY if you are working on the pipeline itself (commands, agents, task schema), read `docs/autonomous-multi-agent-orchestration.md`.
+ONLY if you are working on the pipeline itself (skills, agents, task schema), read `docs/autonomous-multi-agent-orchestration.md`.
