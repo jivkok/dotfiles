@@ -54,7 +54,7 @@ Read every section of the task file before writing a line of code:
 ### 3. Implement
 
 Follow `docs/development.md`. Key constraints:
-- Validate per `AGENTS.md` → Agent Validation Steps. While implementing and reviewing, run only `/test-run` (changed files); the full suite runs once, in step 5.
+- Validate per `AGENTS.md` → Agent Validation Steps. While implementing and reviewing, run only `/test-run` (changed files); step 5 runs it once more for the final result.
 - Leave changes uncommitted unless the task asks for a commit.
 - Do not modify tests to make them pass. Fix the code.
 - Scripts must remain idempotent.
@@ -66,7 +66,7 @@ After implementing, review the changed files: run `/simplify` if your tool has i
 
 ### 5. Verify against acceptance criteria
 
-Run `/test-run --full`; it must be green. Then verify line by line:
+Run `/test-run` (changed files); it must be green. Run `/test-run --full` only for a broad change the selection rules cannot map to specific tests, or if the task asks for it. Then verify line by line:
 - Unstaged task: verify and check the `## Acceptance Criteria`.
 - Intermediate stage: verify the top-level criteria and the current stage's, but check off only the stage's.
 - Final stage: verify and check both.

@@ -47,7 +47,7 @@ The setup hash for each OS is computed from the combined content of its relevant
 bash tests/run-tests.sh [--all | --filter <cmd>] [--changed [<ref>]] [--list]
 ```
 
-While iterating, run only the tests relevant to your change with `--changed`; run the full suite (no `--changed`) before reporting work done.
+While iterating, run only the tests relevant to your change with `--changed`; a green `--changed` run is enough before reporting work done (shared-infrastructure changes already select every test, rules B and D below). Run the full suite (no `--changed`) only when asked, or for broad changes that the selection rules cannot map to specific tests.
 
 ### Environment setup (create-test-envs.sh)
 

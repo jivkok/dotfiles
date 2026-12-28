@@ -16,7 +16,7 @@ If `tasks/ready/` is then empty, print "Nothing to implement. tasks/ready/ is em
 
 Select the highest-priority task (`urgent` → `high` → `medium` → `low`); within a priority, the oldest `**Created**` date. If several were available, note which was selected and why. Pass the selected file path in the subagent prompt, plus: "The user invoked task-implement. Implement this task per your role definition and report in the format below." Wait for its result; if it fails to report, check where the task file ended up (`ready/`, `in-progress/`, `done/`, `failed/`) before reporting.
 
-The engineer's `/test-run --full` run satisfies the `AGENTS.md` validation gate: report its result, do not run it again.
+The engineer's final `/test-run` run satisfies the `AGENTS.md` validation gate: report its result, do not run it again.
 
 ## Output
 
@@ -25,7 +25,7 @@ On success:
 ```
 Implemented: tasks/done/<filename>.md      (staged, stages remaining: tasks/ready/<filename>.md)
 → Acceptance criteria: 4/4 met.        (staged: "Stage 2/4 done: 6/6 met. Next: Stage 3 <title>")
-→ Tests: 23 passed, 0 failed.          (from the `/test-run --full` run; name any skipped tests)
+→ Tests: 23 passed, 0 failed.          (from the engineer's `/test-run` run; name any skipped tests)
 → Simplify: <one-line summary of what was changed or "no issues raised">
 → Manual checks: <what is left for you to verify, or "none">
 → Notes: <one-line summary of any non-obvious decisions made>

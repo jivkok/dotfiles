@@ -63,6 +63,8 @@ rsync -az --delete \
   --include="bin/" \
   --include="bin/tmux-helper.py" \
   --exclude="bin/*" \
+  --include="docker/" \
+  --include="docker/**" \
   --include="linux/" \
   --include="linux/configure_packages_minimal_debian.sh" \
   --include="linux/configure_packages_minimal_arch.sh" \

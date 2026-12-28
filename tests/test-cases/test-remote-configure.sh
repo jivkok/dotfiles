@@ -225,6 +225,15 @@ assert_minimal_setup() {
     fail "${label}: ~/.zshrc should not exist in minimal profile"
   fi
 
+  log_trace "--- ${label}: docker folder deployed ---"
+
+  # shellcheck disable=SC2088
+  if ssh_check_file "${port}" "~/dotfiles/docker/docker.sh"; then
+    ok "${label}: ~/dotfiles/docker/docker.sh deployed"
+  else
+    fail "${label}: ~/dotfiles/docker/docker.sh missing"
+  fi
+
   log_trace "--- ${label}: tmux config symlink ---"
 
   # shellcheck disable=SC2088

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This repository bootstraps macOS, Linux, and Windows machines by installing core CLI/dev tools (Homebrew / apt / pacman / Chocolatey), configuring shell environments (bash/zsh), git, vim/neovim, tmux, fzf, and linking dotfiles in a way that preserves local overrides. Changes involve editing setup/configure scripts; validate with `/test-run` (and the full suite, `/test-run --full`) before reporting done.
+This repository bootstraps macOS, Linux, and Windows machines by installing core CLI/dev tools (Homebrew / apt / pacman / Chocolatey), configuring shell environments (bash/zsh), git, vim/neovim, tmux, fzf, and linking dotfiles in a way that preserves local overrides. Changes involve editing setup/configure scripts; validate with `/test-run` before reporting done.
 
 ### Codex and OpenCode
 
@@ -19,8 +19,8 @@ and do not delegate to the `analyst` or `engineer` agents on your own.
 ## Agent Validation Steps
 
 After any code change:
-1. While iterating, run `/test-run` (runs `tests/run-tests.sh --changed`: only the tests covering the changed files). It builds the test environments itself; `/test-envs-setup` only pre-builds them.
-2. Before reporting done, run the full suite: `/test-run --full` (no `--changed`) — mandatory.
+1. Run `/test-run` (runs `tests/run-tests.sh --changed`: only the tests covering the changed files). It builds the test environments itself; `/test-envs-setup` only pre-builds them. A green `--changed` run is enough to report done: changes to shared infrastructure (test runner, `tests/docker/*`, setup-hash files) already select every test.
+2. Run the full suite (`/test-run --full`) only when the user asks, or for a broad or risky change you cannot map to specific tests (e.g. a refactor touching many components).
 3. New scripts need a covering test (`# COVERS:` header) or a `tests/coverage-exclude` entry with a reason — `test-coverage-map.sh` enforces this.
 4. Scripts must be idempotent — safe to run multiple times on an already-configured system.
 

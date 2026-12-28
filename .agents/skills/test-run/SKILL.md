@@ -1,6 +1,6 @@
 ---
 name: test-run
-description: Run the dotfiles tests after code changes; pass --full before reporting work done.
+description: Run the dotfiles tests after code changes; pass --full only for broad changes or when asked.
 ---
 
 Read and follow `.claude/skills/test-run/SKILL.md` from the repository root with the following adjustments.

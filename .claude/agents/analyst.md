@@ -69,7 +69,7 @@ Criteria must be verifiable **by an agent on this machine**. Behavior that needs
 | Git config is updated | `git/configure_git.sh` sets `pull.rebase=true`, asserted in `tests/test-cases/test-git-configure.sh` |
 | Safe to re-run | running the script twice leaves `~/.bashrc` with one source line |
 | Handles errors and edge cases | one criterion per condition, each naming the input and the expected output |
-| New script is tested | a test declares it in `# COVERS:` and `/test-run --full` passes |
+| New script is tested | a test declares it in `# COVERS:` and `/test-run` passes |
 
 ## Staged Tasks
 

@@ -35,6 +35,36 @@ fi
 if [[ "$(uname -s)" = "Linux" ]]; then
   log_trace "--- configure_docker.sh: linux post-install ---"
 
+  if docker buildx version >/dev/null 2>&1; then
+    ok "docker buildx plugin available"
+  else
+    fail "docker buildx plugin not available"
+  fi
+
+  if [[ -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then
+    for service in containerd.service docker.service; do
+      if systemctl is-enabled --quiet "$service" && systemctl is-active --quiet "$service"; then
+        ok "$service enabled and active"
+      else
+        fail "$service must be enabled and active"
+      fi
+    done
+    if docker info >/dev/null 2>&1 || sudo -n docker info >/dev/null 2>&1; then
+      ok "Docker daemon reachable"
+    else
+      fail "Docker daemon unreachable. Check service status and refresh group membership."
+    fi
+  fi
+
+  # Opt in because the image may need to be pulled from Docker Hub.
+  if [[ "${DOTFILES_TEST_DOCKER_HELLO_WORLD:-0}" == 1 ]]; then
+    if docker run --rm hello-world; then
+      ok "Docker ran hello-world"
+    else
+      fail "Docker could not run hello-world"
+    fi
+  fi
+
   if getent group docker >/dev/null 2>&1; then
     ok "docker group exists"
   else

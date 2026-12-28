@@ -57,7 +57,7 @@ per-line guards.
 #### Linux remote VMs — "minimal" profile
 Two scripts handle the minimal workflow:
 - `setup/setup-remote-vm.sh` — on-VM entrypoint. Runs directly on the target Linux system (Linux-only; exits with error on macOS). Installs the minimal package set, sets up bash profiles (no zsh), home symlinks, locale, and tmux config. The tmux status/session helpers are a single Python script, `bin/tmux-helper.py` (stdlib only), so the remote VM needs `python3`.
-- `setup/deploy-remote-vm.sh <user@host>` — local orchestrator. Rsyncs the minimal-relevant dotfiles subset to the remote host, then invokes `setup-remote-vm.sh` via SSH. Supports `-p <port>` for non-default SSH ports.
+- `setup/deploy-remote-vm.sh <user@host>` — local orchestrator. Rsyncs the minimal-relevant dotfiles subset (including `docker/`, since remote machines are typically servers that run Docker) to the remote host, then invokes `setup-remote-vm.sh` via SSH. Supports `-p <port>` for non-default SSH ports.
 
 Minimal package scripts: `linux/configure_packages_minimal_debian.sh` and `linux/configure_packages_minimal_arch.sh` (auto-generated — see `docs/development.md`).
 

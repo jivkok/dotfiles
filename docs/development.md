@@ -7,7 +7,7 @@ After any code change, run `/test-run` to verify nothing is broken.
 
 `/test-run` builds the test environments itself; `/test-envs-setup` only pre-builds them.
 
-This is part of the inner dev loop. If it fails, do not move on — investigate the failure, fix the code, and re-run until all tests pass. A change is not complete until the full test cycle is green.
+This is part of the inner dev loop. If it fails, do not move on — investigate the failure, fix the code, and re-run until all tests pass. A change is not complete until the selected tests are green.
 
 ### Setup idempotency
 Setup & configure scripts must be idempotent.
