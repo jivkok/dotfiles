@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034  # color vars and GIT_PS1_* are used by __git_ps1 / PS1 string; full palette is intentional
 
+# shellcheck source=../sh/prompt-separator.sh
+source "$dotdir/sh/prompt-separator.sh"
+
 # shellcheck source=../starship/select.sh
 [ -f "$dotdir/starship/select.sh" ] && source "$dotdir/starship/select.sh" # absent on minimal deployments
 
@@ -76,16 +79,11 @@ else
       user="$USERNAME"
     fi
 
-    local sshflag=''
-    if [ -n "$SSH_CLIENT" ] || [ -n "$SSH_TTY" ]; then
-      sshflag=' ⇄'
-    fi
-
     local location
     location="$(dirs -0)"
 
     local prefix
-    prefix="\n${YELLOW_BOLD}${user}${COLOR_RESET} @ ${YELLOW_BOLD}${HOSTNAME}${COLOR_RESET}${separator}${GREEN_BOLD}${location}${COLOR_RESET}${BLUE_BOLD}$(__git_ps1 " (%s)")${COLOR_RESET}${sshflag}${COLOR_RESET}"
+    prefix="\n${YELLOW_BOLD}${user}${COLOR_RESET} ${DOTFILES_PROMPT_SEPARATOR} ${YELLOW_BOLD}${HOSTNAME}${COLOR_RESET}${separator}${GREEN_BOLD}${location}${COLOR_RESET}${BLUE_BOLD}$(__git_ps1 " (%s)")${COLOR_RESET}"
 
     local title
     title="${user}${separator}${location}$(__git_ps1 " (%s)")"

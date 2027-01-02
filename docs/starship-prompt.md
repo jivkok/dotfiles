@@ -1,6 +1,6 @@
 # Starship prompt
 
-Starship is the primary prompt on macOS, Linux and Windows. The native prompts (bash `precmd`, zsh `PROMPT`, PowerShell `prompt`) remain as fallbacks and are used when `starship`, a generated config, or its init is unavailable. They have no Nerd Font dependency and do not aim at feature parity.
+Starship is the primary prompt on macOS, Linux and Windows. The native prompts (bash `precmd`, zsh `PROMPT`, PowerShell `prompt`) remain as fallbacks and are used when `starship`, a generated config, or its init is unavailable. The Rex separator requires a Nerd Font. Otherwise the native prompts have no Nerd Font dependency and do not aim at feature parity.
 
 ## Layout
 
@@ -23,7 +23,45 @@ Default prompt: `user @ <os-icon>host : dir <git> <duration> <exit-code>` then `
 
 Git status symbols (only non-zero counts): `=` conflicted, `✘` deleted, `»` renamed, `±` modified, `+` staged, `?` untracked, `$` stashed, `⇡`/`⇣` ahead/behind (diverged shows both). Operations: `(MERGING)`, `(REBASING 2/5)`, … from `git_state`.
 
-OS icon (Nerd Font, exactly three), placed directly in front of the hostname without a space (`user @ host` → `user @ <icon>host`; over SSH `user @ <icon>⇄ host`): macOS U+F179, Linux U+F17C (every distro, and anything unknown), Windows U+F17A. The `os` module reports the machine the shell runs on, so SSH sessions show the remote OS.
+### Context-aware separator
+
+The separator replaces `@` when the shell detects Rex or SSH. One character in the terminal’s default foreground keeps the layout consistent. Use exactly one space on each side and keep the OS icon flush with the hostname. Native prompts omit the icon.
+
+```text
+jivko @ macbook : ~/dotfiles
+jivko ⇄ oc1 : ~/dotfiles
+jivko 󱙝 macbook : ~/dotfiles
+jivko 󱙝 oc1 : ~/dotfiles
+```
+
+The first matching row wins. Empty variables count as absent.
+
+| Context | Nonempty variable | Separator |
+|---|---|---|
+| Rex, including Rex with SSH variables | `REX_BLOCK` | `󱙝` U+F165D (Material Ghost Outline) |
+| SSH | `SSH_CONNECTION`, `SSH_CLIENT` or `SSH_TTY` | `⇄` U+21C4 |
+| Default | None of the above | `@` U+0040 |
+
+**Connecting to a Rex server over SSH.** The [Rex server](https://www.superlogical.com/rex/docs/what-is-rex) owns the shell and keeps it running across client disconnects. Clients can reconnect over [different transports](https://www.superlogical.com/rex/docs/linux/remote-access). SSH variables cannot reliably identify the current connection, so [`REX_BLOCK`](https://www.superlogical.com/rex/docs/automate/cli) takes precedence.
+
+**Running `ssh oc1` inside Rex.** The remote login shell normally receives SSH variables without the local `REX_BLOCK`, so it shows `⇄`. The hostname identifies the machine running the shell in either case.
+
+Bash and Zsh source `sh/prompt-separator.sh` at startup. PowerShell applies the same rules in `windows/SetEnv.ps1`. Each shell recomputes `DOTFILES_PROMPT_SEPARATOR` using built-ins and shares it with Starship and the native prompt. Starship defaults to `@` if the variable is absent.
+
+### OS icon
+
+OS icon (Nerd Font, exactly three), placed directly in front of the hostname without a space (`user @ host` → `user @ <icon>host`; over SSH `user ⇄ <icon>host`): macOS U+F179, Linux U+F17C (every distro, and anything unknown), Windows U+F17A. The `os` module reports the machine the shell runs on, so SSH sessions show the remote OS.
+
+## Prompt colors
+
+The default prompt uses named ANSI colors so each terminal theme supplies its own yellow and green. The alternative below matches the standard 256-color indices used by the Bash prompt. Those shades varied in contrast across the themes we tried, so we kept the named colors as defaults.
+
+| Prompt element | Default Starship style | ai2 alternative |
+| --- | --- | --- |
+| Username (non-root), OS icon, hostname | `bold yellow` | `bold 136` |
+| Directory | `bold green` | `bold 64` |
+
+To try the alternative, edit `username.style_user`, the style inside `hostname.format`, `os.style`, and `directory.style` in `starship/base.toml`. Run `bin/configure_starship.sh` to regenerate the profiles. The divider and its markers use the terminal’s default foreground in either palette.
 
 ## Profiles
 
@@ -63,7 +101,7 @@ Starship 1.27 facts: one config file only (no include/inherit/overlay); `STARSHI
 
 Terminals must use **Inconsolata Nerd Font** (family `Inconsolata Nerd Font`, the non-Mono Nerd Fonts flavor: icons keep their full size and may overflow their one-cell advance, so they need a free cell after them). The files (`InconsolataNerdFont-{Regular,Bold}.ttf`) live in the `jivkok/fonts` GitHub repo, which also holds the other Nerd Fonts and documents how they are fetched: `bin/configure_fonts.sh` syncs that repo into `fonts/` and installs under the existing rules (macOS: not when headless/`DOT_SKIP_GUI`; Linux: bare metal only or `DOTFILES_FORCE_FONTS_INSTALL=1`; remote headless machines need no font). On Windows `setup/setup.ps1` downloads the two files from the same repo and installs them. After installing, select the font in the terminal (macOS Terminal/iTerm profile, GNOME Terminal/Konsole profile, Windows Terminal `font.face`, VS Code `terminal.integrated.fontFamily`).
 
-Glyph coverage in the font (verified with `bin/font-has-glyphs.py`): OS icons U+F179/U+F17C/U+F17A, branch U+E0A0, clock U+F017, `± + ? ✘ » = $ ✗` — present. **Not in the font:** `⇡` `⇣` (ahead/behind, as specified) and `⇄` (SSH, pre-existing); terminals draw them from a fallback font, so they render but may differ in width/weight.
+Glyph coverage in the font (verified with `bin/font-has-glyphs.py`): OS icons U+F179/U+F17C/U+F17A, branch U+E0A0, clock U+F017, Rex ghost U+F165D, `± + ? ✘ » = $ ✗` — present. **Not in the font:** `⇡` `⇣` (ahead/behind, as specified) and `⇄` (SSH). Terminals draw them from a fallback font, so they render but may differ in width/weight.
 
 ## Performance
 

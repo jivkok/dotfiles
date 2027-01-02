@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # REQUIRES: starship git
 # shellcheck disable=SC1007,SC2016,SC2043  # STARSHIP_SHELL= (empty on purpose); single-quoted literals are Starship format strings
-# COVERS: bin/configure_starship.sh starship/select.sh bin/font-has-glyphs.py bash/prompt.sh zsh/prompt.sh
+# COVERS: sh/prompt-separator.sh starship/base.toml bin/configure_starship.sh starship/select.sh bin/font-has-glyphs.py bash/prompt.sh zsh/prompt.sh
 # Starship prompt: generated configs (explicit module lists, no unknown keys), OS icons, Git status
 # rendering, exit code / duration, profile selection precedence, native fallback, and static checks of
 # the Windows PowerShell integration (runtime PowerShell 5.1/7 is not exercisable on Linux).
@@ -21,6 +21,8 @@ TUX=$''; APPLE=$''; WIN=$''
 # render <config> [starship prompt args...] — prompt text without ANSI escapes
 render() {
   local cfg="$1"; shift
+  # shellcheck source=../../sh/prompt-separator.sh
+  source "$DOTDIR/sh/prompt-separator.sh"
   STARSHIP_CONFIG="$cfg" STARSHIP_SHELL= starship prompt "$@" 2>&1 | sed -E $'s/\x1b\\[[0-9;]*m//g'
 }
 fmt_of() { grep -E '^format = ' "$1" | head -1; }
@@ -32,10 +34,10 @@ run_capture "$DOTDIR/bin/configure_starship.sh"
 assert_eq "generate: exit code" "0" "$rc"
 for v in left zsh; do for p in default dev infra; do assert_file_exists "$gen/$v-$p.toml"; done; done
 check "generate: --check is clean after generation" "$DOTDIR/bin/configure_starship.sh" --check
-before="$(cksum <"$gen/left-default.toml")"; touch -d '2001-01-01' "$gen/left-default.toml"
+before="$(cksum <"$gen/left-default.toml")"; touch -t 200101010000 "$gen/left-default.toml"
 "$DOTDIR/bin/configure_starship.sh"
 assert_eq "generate: idempotent (content unchanged on re-run)" "$before" "$(cksum <"$gen/left-default.toml")"
-check "generate: re-run refreshes mtime of an unchanged file" test "$(stat -c %Y "$gen/left-default.toml")" -gt 1000000000
+check "generate: re-run refreshes mtime of an unchanged file" test "$(stat -c %Y "$gen/left-default.toml" 2>/dev/null || stat -f %m "$gen/left-default.toml")" -gt 1000000000
 echo "# stale" >> "$gen/left-default.toml"
 check_not "generate: --check detects stale output" "$DOTDIR/bin/configure_starship.sh" --check
 "$DOTDIR/bin/configure_starship.sh"
@@ -75,14 +77,23 @@ assert_eq "os.symbols: Windows is Windows" "$WIN" "$(grep -E '^Windows = ' "$DOT
 for d in Ubuntu Debian Arch Fedora Alpine NixOS Raspbian Linux Unknown; do
   assert_eq "os.symbols: $d is Tux" "$TUX" "$(grep -E "^$d = " "$DOTDIR/starship/base.toml" | cut -d'"' -f2)"
 done
-if [[ "$(uname -s)" == "Linux" ]]; then
-  host_re="@ ${TUX}[^ ]"
-  if [[ "$(render "$gen/left-default.toml" | head -2 | tr '\n' ' ')" =~ $host_re ]]; then
-    ok "icon sits directly in front of the hostname, no space (Linux)"
+unset SSH_CONNECTION SSH_CLIENT SSH_TTY REX_BLOCK
+for v in left zsh; do
+  cfg="$gen/$v-default.toml"
+  local_prompt="$(render "$cfg")"
+  ssh_prompt="$(SSH_CONNECTION="192.0.2.1 1234 192.0.2.2 22" render "$cfg")"
+  host_re="[^[:space:]] @ [$TUX$APPLE$WIN][^[:space:]]"
+  if [[ "$local_prompt" =~ $host_re ]]; then
+    ok "$v: OS icon directly precedes hostname"
   else
-    fail "icon not directly before hostname: $(render "$gen/left-default.toml")"
+    fail "$v: unexpected local layout: $local_prompt"
   fi
-fi
+  assert_eq "$v: SSH divider" "${local_prompt/ @ / ⇄ }" "$ssh_prompt"
+  assert_eq "$v: SSH_CLIENT" "$ssh_prompt" "$(SSH_CLIENT="192.0.2.1 1234 22" render "$cfg")"
+  assert_eq "$v: SSH_TTY" "$ssh_prompt" "$(SSH_TTY=/dev/pts/1 render "$cfg")"
+  assert_eq "$v: Rex divider" "${local_prompt/ @ / 󱙝 }" "$(REX_BLOCK=block1 render "$cfg")"
+  assert_eq "$v: SSH and Rex" "${local_prompt/ @ / 󱙝 }" "$(SSH_CONNECTION=test REX_BLOCK=block1 render "$cfg")"
+done
 
 # ── Git status ─────────────────────────────────────────────────────────────────
 log_trace "--- git ---"
@@ -197,6 +208,34 @@ assert_contains "bash without starship: native prompt command installed" "PC=pre
 assert_contains "bash without starship: PS1 built" "PS1=" "$out"
 assert_not_contains "bash without starship: no Nerd Font glyph" "$TUX" "$out"
 
+assert_contains "local bash divider" " @ " "$out"
+run_capture env -i HOME="$HOME" PATH="$nostar" SSH_TTY=/dev/pts/1 REX_BLOCK=block1 TERM=xterm \
+  "$nostar/bash" -c 'dotdir=$1; source "$dotdir/bash/prompt.sh"; precmd >/dev/null; echo "$PS1"' _ "$DOTDIR"
+assert_contains "SSH and Rex bash divider" " 󱙝 " "$out"
+
+if command -v zsh >/dev/null 2>&1; then
+  for theme in plain omz; do
+    for marker in '' '⇄' '󱙝' '⇄󱙝'; do
+      run_capture env -i HOME="$HOME" PATH="$nostar" SSH_CLIENT="${marker%󱙝}" REX_BLOCK="${marker#⇄}" "$(command -v zsh)" -fc '
+        dotdir=$1
+        if [[ $2 == omz ]]; then
+          ZSH=$HOME ZSH_CACHE_DIR=$HOME ZSH_CUSTOM=$HOME SHORT_HOST=test
+        fi
+        source "$dotdir/zsh/prompt.sh"
+        print -r -- "$PROMPT"
+        print -r -- "$RPROMPT"
+      ' _ "$DOTDIR" "$theme"
+      case "$marker" in
+        *󱙝) expected=󱙝 ;;
+        ⇄) expected=⇄ ;;
+        *) expected=@ ;;
+      esac
+      assert_contains "zsh $theme divider" " $expected " "$out"
+      assert_not_contains "zsh $theme right prompt has no SSH marker" "⇄" "${out##*$'\n'}"
+    done
+  done
+fi
+
 # ── Glyph checker ──────────────────────────────────────────────────────────────
 log_trace "--- font glyph checker ---"
 if command -v python3 >/dev/null 2>&1; then
@@ -210,7 +249,7 @@ if command -v python3 >/dev/null 2>&1; then
   done
   nf="${DOTFILES_FONTS_DIR:-$DOTDIR/fonts}/InconsolataNerdFont-Regular.ttf"
   if [[ -f "$nf" ]]; then
-    check "Nerd Font has OS and branch glyphs" python3 -I "$DOTDIR/bin/font-has-glyphs.py" "$nf" U+F179 U+F17C U+F17A U+E0A0 U+F017 ± ✘ »
+    check "Nerd Font has OS, branch, clock and Rex glyphs" python3 -I "$DOTDIR/bin/font-has-glyphs.py" "$nf" U+F179 U+F17C U+F17A U+E0A0 U+F017 U+F165D ± ✘ »
   else
     log_trace "SKIP: $nf not installed; glyph coverage not checked"
   fi
@@ -219,6 +258,7 @@ fi
 # ── Windows PowerShell integration (static) ────────────────────────────────────
 log_trace "--- windows (static) ---"
 ps="$DOTDIR/windows/SetEnv.ps1"; sp="$DOTDIR/setup/setup.ps1"
+assert_file_content "$ps" 'DOTFILES_PROMPT_SEPARATOR'
 assert_file_content "$ps" "Get-Command starship"
 assert_file_content "$ps" "starship init powershell"
 assert_file_content "$ps" "function prompt {"

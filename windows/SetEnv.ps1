@@ -59,6 +59,15 @@ function envs {
 
 # Prompt
 
+# Match sh/prompt-separator.sh. Use code points for Windows PowerShell 5.1.
+$env:DOTFILES_PROMPT_SEPARATOR = if ($env:REX_BLOCK) {
+    [char]::ConvertFromUtf32(0xF165D)
+} elseif ($env:SSH_CONNECTION -or $env:SSH_CLIENT -or $env:SSH_TTY) {
+    [char]0x21C4
+} else {
+    '@'
+}
+
 function ShortenPath([string] $path) {
     $loc = $path.Replace($HOME, '~')
     return $loc
@@ -77,7 +86,7 @@ function prompt {
     # Core text
     Write-Host
     Write-Host "$env:USERNAME" -NoNewline -ForegroundColor $colorNames
-    Write-Host " @ " -NoNewline -ForegroundColor $colorDelimiter
+    Write-Host " $env:DOTFILES_PROMPT_SEPARATOR " -NoNewline
     Write-Host ([net.dns]::GetHostName()) -NoNewline -ForegroundColor $colorNames
     Write-Host " : " -NoNewline -ForegroundColor $colorDelimiter
     # Show provider name if it is not the file system

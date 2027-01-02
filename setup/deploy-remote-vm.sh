@@ -82,6 +82,8 @@ rsync -az --delete \
   --include="sh/**" \
   --include="tmux/" \
   --include="tmux/**" \
+  --include="zsh/" \
+  --include="zsh/prompt.sh" \
   --exclude="*" \
   "${dotdir}/" "${remote_target}:${remote_dotfiles_dir}" || {
   rc=$?

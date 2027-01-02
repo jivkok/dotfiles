@@ -14,18 +14,19 @@ format = "[$user]($style) "
 show_always = true
 disabled = false
 
+[env_var.DOTFILES_PROMPT_SEPARATOR]
+format = "$env_value"
+default = "@"
+
 [hostname]
 ssh_only = false
-ssh_symbol = '⇄ '
-format = '[$ssh_symbol$hostname](bold yellow) '
+format = '[$hostname](bold yellow) '
 trim_at = "."
 disabled = false
 
-# "@ " plus the OS glyph, directly in front of the hostname without a space (module order: username, os,
-# hostname). Exactly three icons (Nerd Font): Apple U+F179, Tux U+F17C, Windows U+F17A. Every Linux distro
-# (and anything else) maps to Tux. The module reports the OS of the machine the shell runs on (also over SSH).
+# Keep the OS glyph flush with the hostname.
 [os]
-format = "@ [$symbol]($style)"
+format = " [$symbol]($style)"
 style = "bold yellow"
 disabled = false
 

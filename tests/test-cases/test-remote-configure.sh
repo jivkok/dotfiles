@@ -225,6 +225,14 @@ assert_minimal_setup() {
     fail "${label}: ~/.zshrc should not exist in minimal profile"
   fi
 
+  # Existing Zsh users get prompt updates without installing Zsh or writing .zshrc.
+  # shellcheck disable=SC2088
+  if ssh_check_file "${port}" "~/dotfiles/zsh/prompt.sh"; then
+    ok "${label}: Zsh prompt deployed"
+  else
+    fail "${label}: Zsh prompt missing"
+  fi
+
   log_trace "--- ${label}: docker folder deployed ---"
 
   # shellcheck disable=SC2088

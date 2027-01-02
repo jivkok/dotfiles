@@ -42,7 +42,7 @@ write_if_changed() {
 build() {
   local variant="$1" profile="$2" modules="$3" overlay="$4" fmt head tail
   # shellcheck disable=SC2016
-  head='$username$os$hostname$directory'"${modules}"
+  head='$username${env_var.DOTFILES_PROMPT_SEPARATOR}$os$hostname$directory'"${modules}"
   # shellcheck disable=SC2016
   tail='$cmd_duration$status$line_break${env_var.DOTFILES_ELEVATED}$character'
   if [[ "$variant" == "zsh" ]]; then

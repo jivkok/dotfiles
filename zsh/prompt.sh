@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034,SC1087,SC2016  # ZSH_THEME_*, PROMPT, RPROMPT are zsh special vars; $fg[x] and single-quoted prompt strings are zsh syntax
 
+# shellcheck source=../sh/prompt-separator.sh
+source "$dotdir/sh/prompt-separator.sh"
+
 # shellcheck source=../starship/select.sh
 [ -f "$dotdir/starship/select.sh" ] && source "$dotdir/starship/select.sh" # absent on minimal deployments
 
@@ -8,7 +11,10 @@ if command -v starship >/dev/null 2>&1 && type _dotfiles_starship_init >/dev/nul
 
   eval "$(starship init zsh)"
 
-elif [ -d "$ZSH" ] && [ -n "$ZSH_CACHE_DIR" ] && [ -n "$ZSH_CUSTOM" ] && [ -n "$SHORT_HOST" ]; then # checks for .oh-my-zsh presense
+  return
+fi
+
+if [ -d "$ZSH" ] && [ -n "$ZSH_CACHE_DIR" ] && [ -n "$ZSH_CUSTOM" ] && [ -n "$SHORT_HOST" ]; then # checks for .oh-my-zsh presense
 
   # shellcheck disable=SC1087  # $fg[color] and $reset_color are zsh associative array syntax
   ZSH_THEME_GIT_PROMPT_PREFIX="%{$fg[blue]%}:"
@@ -26,9 +32,6 @@ elif [ -d "$ZSH" ] && [ -n "$ZSH_CACHE_DIR" ] && [ -n "$ZSH_CUSTOM" ] && [ -n "$
 %_$(prompt_char) '
 
   RPROMPT='$(git_prompt_info)'
-  if [[ ! -z "$SSH_CLIENT" ]]; then
-    RPROMPT="$RPROMPT ⇄" # ssh icon
-  fi
 
 else
 
@@ -57,8 +60,7 @@ else
 
   # add ${vcs_info_msg_0} to the prompt
   RPROMPT='${vcs_info_msg_0_}'
-  if [[ -n "$SSH_CLIENT" ]]; then
-    RPROMPT="$RPROMPT ⇄" # ssh icon
-  fi
 
 fi
+
+PROMPT="${PROMPT/ @ / ${DOTFILES_PROMPT_SEPARATOR} }"
